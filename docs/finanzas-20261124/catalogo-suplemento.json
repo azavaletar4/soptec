@@ -1,0 +1,184 @@
+[
+  {
+    "section": "context",
+    "read_only": "on",
+    "at": "2026-11-24T14:52:24.828868+00:00"
+  },
+  {
+    "section": "policies",
+    "rows": [
+      {
+        "tablename": "admin_audit_log",
+        "policyname": "admin_audit_log_select_staff",
+        "roles": [
+          "public"
+        ],
+        "cmd": "SELECT",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role]))",
+        "with_check": null
+      },
+      {
+        "tablename": "pagos_adelantados",
+        "policyname": "pagos_adelantados_billing_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      }
+    ]
+  },
+  {
+    "section": "rls_and_grants",
+    "rows": [
+      {
+        "relname": "admin_audit_log",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "client_credit_movements",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "debt_hold_events",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "descuentos_compensacion",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "invoice_adjustments",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "invoices",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      },
+      {
+        "relname": "pagos_adelantados",
+        "relrowsecurity": true,
+        "relforcerowsecurity": false,
+        "authenticated_insert": true,
+        "authenticated_update": true,
+        "authenticated_delete": true
+      }
+    ]
+  },
+  {
+    "section": "functions",
+    "rows": [
+      {
+        "proname": "apply_pago_adelantado",
+        "prosecdef": true,
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.apply_pago_adelantado()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_contract      record;\r\n  v_last_period   date;\r\n  v_period_start  date;\r\n  v_period_end    date;\r\n  v_invoice_id    uuid;\r\n  v_invoice_ids   uuid[] := '{}';\r\n  i               int;\r\nbegin\r\n  select id, client_id, monthly_fee, start_date\r\n    into v_contract\r\n    from public.service_contracts\r\n   where id = new.contract_id;\r\n\r\n  if not found then\r\n    raise exception 'Contrato % no encontrado', new.contract_id;\r\n  end if;\r\n\r\n  -- Mismo calculo \"arranque seguro\" que el generador automatico (Fase 33b):\r\n  -- si ya hay facturas, se retoma justo despues de la ultima; si no hay\r\n  -- ninguna, se arranca en el periodo ACTUAL (nunca desde start_date, para\r\n  -- no generar un historial retroactivo).\r\n  select max(period_end) into v_last_period\r\n    from public.invoices\r\n   where contract_id = new.contract_id\r\n     and status <> 'cancelled';\r\n\r\n  v_period_start := coalesce(v_last_period + 1, date_trunc('month', current_date)::date);\r\n\r\n  for i in 1..4 loop\r\n    v_period_end := (v_period_start + interval '1 month' - interval '1 day')::date;\r\n\r\n    insert into public.invoices (contract_id, client_id, period_start, period_end, amount, due_date, status, paid_at, payment_method, notes)\r\n    values (\r\n      new.contract_id,\r\n      new.client_id,\r\n      v_period_start,\r\n      v_period_end,\r\n      v_contract.monthly_fee,\r\n      v_period_start,\r\n      'paid',\r\n      now(),\r\n      case when i <= 3 then new.payment_method else null end,\r\n      case when i = 4 then 'Promoción 4to Mes Gratis por Pago Adelantado' else 'Pago adelantado (promoción 3+1)' end\r\n    )\r\n    returning id into v_invoice_id;\r\n\r\n    if i = 4 then\r\n      insert into public.invoice_adjustments (invoice_id, tipo, descripcion, monto)\r\n      values (v_invoice_id, 'promo_4to_gratis', 'Promoción 4to Mes Gratis por Pago Adelantado', v_contract.monthly_fee);\r\n    end if;\r\n\r\n    v_invoice_ids := array_append(v_invoice_ids, v_invoice_id);\r\n    v_period_start := (v_period_end + 1);\r\n  end loop;\r\n\r\n  update public.pagos_adelantados set invoice_ids = v_invoice_ids where id = new.id;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+        "anon_execute": true
+      },
+      {
+        "proname": "contract_cancel_unfulfilled",
+        "prosecdef": true,
+        "proacl": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.contract_cancel_unfulfilled(p_contract_id uuid, p_updated_at timestamp with time zone, p_reason text, p_confirm boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\n SET lock_timeout TO '3s'\nAS $function$\ndeclare\n  parent uuid; c public.service_contracts%rowtype; next_status public.client_status;\n  v_reason text; v_installation_id uuid; previous_context text;\n  v_previous_contract_status public.contract_status;\nbegin\n  perform 1 from public.profiles where id = auth.uid() and active and role::text = 'SUPERADMIN' for share;\n  if not found then raise exception 'Requiere SUPERADMIN activo' using errcode = '42501'; end if;\n  if p_confirm is distinct from true then raise exception 'Confirme la cancelación' using errcode = 'PNI00'; end if;\n  v_reason := trim(coalesce(p_reason, ''));\n  if char_length(v_reason) < 5 then raise exception 'Ingrese un motivo (mínimo 5 caracteres)' using errcode = 'PNI01'; end if;\n\n  select client_id into parent from public.service_contracts where id = p_contract_id;\n  if parent is null then raise exception 'Contrato no encontrado' using errcode = 'PNI02'; end if;\n  perform 1 from public.clients where id = parent for update;\n  perform 1 from public.service_contracts where client_id = parent order by id for update;\n  select * into c from public.service_contracts where id = p_contract_id;\n  if not found or c.client_id <> parent then raise exception 'Contrato cambiado; recargue' using errcode = 'PNI03'; end if;\n\n  if c.status = 'cancelled' then\n    return jsonb_build_object('contract', to_jsonb(c), 'clientId', parent, 'alreadyCancelled', true);\n  end if;\n  if p_updated_at is null or c.updated_at is distinct from p_updated_at then\n    raise exception 'Contrato cambiado; recargue antes de confirmar' using errcode = 'PNI03';\n  end if;\n\n  perform 1 from public.installations where client_id = parent order by id for update;\n\n  if exists (select 1 from public.installations where contract_id = c.id and status::text in ('pending','scheduled','in_progress')) then\n    raise exception 'Hay una Alta abierta de esta línea; resuélvala antes de cancelar' using errcode = 'PNI10';\n  end if;\n  if exists (select 1 from public.installations where contract_id = c.id and status = 'completed') then\n    raise exception 'Esta línea ya tuvo una instalación completada; use la baja administrativa existente' using errcode = 'PNI11';\n  end if;\n  if exists (select 1 from public.invoices where contract_id = c.id) then\n    raise exception 'Esta línea ya tiene facturación asociada; use la baja administrativa existente' using errcode = 'PNI12';\n  end if;\n  if exists (select 1 from public.olt_onts where contract_id = c.id) then\n    raise exception 'Esta línea ya tiene un equipo de red (ONT) vinculado; use la baja administrativa existente' using errcode = 'PNI13';\n  end if;\n  if exists (select 1 from public.inventory_units where contract_id = c.id and status = 'assigned') then\n    raise exception 'Hay equipo/material asignado sin devolver a bodega; resuelva el inventario antes de cancelar' using errcode = 'PNI14';\n  end if;\n  if exists (select 1 from public.tickets where contract_id = c.id and status::text in ('open','in_progress','rescheduled')) then\n    raise exception 'Hay un ticket de soporte abierto para esta línea; resuélvalo antes de cancelar' using errcode = 'PNI15';\n  end if;\n  if exists (select 1 from public.routines where contract_id = c.id and status::text in ('pending','scheduled','in_progress')) then\n    raise exception 'Hay una rutina abierta para esta línea; resuélvala antes de cancelar' using errcode = 'PNI16';\n  end if;\n\n  select id into v_installation_id from public.installations where contract_id = c.id order by created_at desc limit 1;\n  v_previous_contract_status := c.status;\n\n  previous_context := current_setting('app.client_retirement_id', true);\n  perform set_config('app.client_retirement_id', parent::text, true);\n  update public.service_contracts set status = 'cancelled' where id = c.id returning * into c;\n\n  if exists (select 1 from public.service_contracts where client_id = parent and status = 'active') then next_status := 'active';\n  elsif exists (select 1 from public.service_contracts where client_id = parent and status = 'suspended') then next_status := 'suspended';\n  elsif exists (select 1 from public.installations where client_id = parent and status = 'completed') then next_status := 'retired';\n  else next_status := 'prospect';\n  end if;\n\n  insert into public.contract_unfulfilled_cancellations\n    (contract_id, client_id, installation_id, previous_contract_status, previous_client_status, new_client_status, reason)\n  values (c.id, parent, v_installation_id, v_previous_contract_status, (select status from public.clients where id = parent), next_status, v_reason);\n\n  update public.clients set status = next_status where id = parent and status is distinct from next_status;\n  perform set_config('app.client_retirement_id', coalesce(previous_context, ''), true);\n\n  return jsonb_build_object('contract', to_jsonb(c), 'clientId', parent, 'clientStatus', next_status, 'alreadyCancelled', false);\nend $function$\n",
+        "anon_execute": false
+      },
+      {
+        "proname": "contract_administrative_guard",
+        "prosecdef": false,
+        "proacl": [
+          "postgres=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.contract_administrative_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\ndeclare previous_parent uuid; owner_name text; parent_status public.client_status;\nbegin\n if tg_op='UPDATE' then previous_parent:=old.client_id; end if;\n perform 1 from public.clients where id in (new.client_id,previous_parent) order by id for update;\n select status into parent_status from public.clients where id=new.client_id;\n if parent_status is null then raise exception 'No se puede validar la ficha' using errcode='42501'; end if;\n if new.status<>'cancelled' and parent_status='retired' then raise exception 'Ficha retirada: requiere revisión autorizada' using errcode='PBA02'; end if;\n if new.status='cancelled' and (tg_op='INSERT' or old.status is distinct from new.status) then\n  select pg_get_userbyid(proowner) into owner_name from pg_proc where oid='public.contract_cancel_administrative(uuid,timestamptz,boolean)'::regprocedure;\n  if current_user<>owner_name or current_setting('app.client_retirement_id',true) is distinct from new.client_id::text then\n   raise exception 'Utilice la baja administrativa confirmada' using errcode='42501';\n  end if;\n end if;\n return new;\nend $function$\n",
+        "anon_execute": false
+      },
+      {
+        "proname": "discard_unfulfilled_client_prospect",
+        "prosecdef": true,
+        "proacl": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.discard_unfulfilled_client_prospect(p_client_id uuid, p_expected_updated_at timestamp with time zone, p_reason text, p_confirm boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public'\n SET lock_timeout TO '3s'\nAS $function$\ndeclare\n  v_client public.clients%rowtype;\n  v_actor uuid := auth.uid();\nbegin\n  perform 1 from public.profiles where id = v_actor and active and role::text in ('ADMIN','SUPERADMIN') for share;\n  if not found then raise exception 'El descarte requiere ADMIN/SUPERADMIN activo.' using errcode = '42501'; end if;\n  if p_confirm is distinct from true or p_expected_updated_at is null\n    or p_reason is null or length(btrim(p_reason)) not between 5 and 1000 then\n    raise exception 'Confirme el descarte e indique un motivo de 5 a 1000 caracteres.';\n  end if;\n  select * into v_client from public.clients where id = p_client_id for update;\n  if not found then raise exception 'Ficha no disponible.'; end if;\n  -- Reintento idempotente: conserva exactamente autor, motivo y fecha originales.\n  if v_client.prospect_discarded_at is not null then\n    if v_client.prospect_discard_reason <> btrim(p_reason) then raise exception 'La ficha ya fue descartada con otro motivo. Actualice el listado.'; end if;\n    return jsonb_build_object('id',v_client.id,'discardedAt',v_client.prospect_discarded_at,'alreadyDiscarded',true);\n  end if;\n  if v_client.updated_at is distinct from p_expected_updated_at then\n    raise exception 'La ficha cambió. Actualice el listado antes de confirmar.';\n  end if;\n  -- Solo lectura/bloqueo de relaciones; nunca cancela, convierte o crea órdenes.\n  perform 1 from public.service_contracts where client_id = p_client_id order by id for update;\n  perform 1 from public.installations where client_id = p_client_id order by id for update;\n  if not exists (select 1 from public.service_contracts where client_id = p_client_id)\n    or exists (select 1 from public.service_contracts where client_id = p_client_id and status <> 'cancelled')\n    or exists (select 1 from public.installations where client_id = p_client_id and status <> 'cancelled')\n    or (not exists (select 1 from public.installations where client_id = p_client_id) and v_client.status <> 'prospect') then\n    raise exception 'Solo contrataciones no concretadas: sin servicios vigentes ni Altas abiertas o completadas.';\n  end if;\n  perform set_config('app.unfulfilled_prospect_discard_id',p_client_id::text,true);\n  update public.clients set status = 'retired', prospect_discarded_at = clock_timestamp(),\n    prospect_discarded_by = v_actor, prospect_discard_reason = btrim(p_reason)\n    where id = p_client_id returning * into v_client;\n  return jsonb_build_object('id',v_client.id,'discardedAt',v_client.prospect_discarded_at,'alreadyDiscarded',false);\nend $function$\n",
+        "anon_execute": false
+      },
+      {
+        "proname": "guard_unfulfilled_prospect_discard",
+        "prosecdef": false,
+        "proacl": [
+          "postgres=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.guard_unfulfilled_prospect_discard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\ndeclare v_owner name;\nbegin\n  if TG_OP = 'DELETE' then\n    if old.prospect_discarded_at is not null then raise exception 'La ficha descartada se conserva para consulta histórica.'; end if;\n    return old;\n  end if;\n  if TG_OP = 'UPDATE' and old.prospect_discarded_at is not null then\n    if new.status is distinct from old.status or new.prospect_discarded_at is distinct from old.prospect_discarded_at\n      or new.prospect_discarded_by is distinct from old.prospect_discarded_by\n      or new.prospect_discard_reason is distinct from old.prospect_discard_reason then\n      raise exception 'El descarte y su trazabilidad no se pueden alterar.';\n    end if;\n    return new; -- Permite corregir datos de contacto como antes.\n  end if;\n  if new.prospect_discarded_at is null and new.prospect_discarded_by is null and new.prospect_discard_reason is null then return new; end if;\n  select pg_get_userbyid(proowner) into v_owner from pg_proc\n    where oid = 'public.discard_unfulfilled_client_prospect(uuid,timestamptz,text,boolean)'::regprocedure;\n  if TG_OP <> 'UPDATE' or current_user <> v_owner\n    or current_setting('app.unfulfilled_prospect_discard_id',true) is distinct from new.id::text\n    or public.current_user_role()::text not in ('ADMIN','SUPERADMIN')\n    or new.prospect_discarded_by is distinct from auth.uid() or new.status <> 'retired' then\n    raise exception 'Utilice la operación administrativa de descarte.' using errcode = '42501';\n  end if;\n  return new;\nend $function$\n",
+        "anon_execute": false
+      },
+      {
+        "proname": "log_admin_audit",
+        "prosecdef": true,
+        "proacl": [
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.log_admin_audit(p_tabla text, p_accion text, p_entidad_id text, p_anterior jsonb, p_nuevo jsonb, p_motivo text DEFAULT NULL::text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  insert into public.admin_audit_log(actor_id, actor_role, tabla, accion, entidad_id, anterior, nuevo, motivo)\n  values (auth.uid(), public.current_user_role(), p_tabla, p_accion, p_entidad_id, p_anterior, p_nuevo, p_motivo);\nend;\n$function$\n",
+        "anon_execute": true
+      },
+      {
+        "proname": "remove_from_network_map",
+        "prosecdef": true,
+        "proacl": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.remove_from_network_map(p_kind text, p_id uuid, p_token text, p_hilo integer DEFAULT NULL::integer)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\ndeclare s jsonb; at_time timestamptz = clock_timestamp(); fusion_ids uuid[];\nbegin\n  if public.current_user_role() is distinct from 'SUPERADMIN' then raise exception using errcode='42501',message='Solo SUPERADMIN puede eliminar elementos del mapa.'; end if;\n  perform set_config('lock_timeout','2s',true);\n  lock table public.infra_elementos,public.fo_cables,public.fo_hilo_estados,public.fo_fusiones,public.fo_nap_puertos,public.routines in share row exclusive mode;\n  s=public.map_removal_snapshot(p_kind,p_id,p_hilo);\n  if p_token is distinct from md5(s::text) then raise exception using errcode='40001',message='Las relaciones cambiaron. Revisa de nuevo el resumen antes de confirmar.'; end if;\n  select coalesce(array_agg((f->>'id')::uuid),'{}') into fusion_ids from jsonb_array_elements(s->'fusiones') f;\n  update public.fo_fusiones set map_removed_at=at_time where id=any(fusion_ids) and map_removed_at is null;\n  if p_kind='infra' then\n    update public.infra_elementos set map_removed_at=at_time where id=p_id;\n    update public.fo_cables set origen_olt_id=null, origen_infra_id=null where origen_infra_id=p_id;\n    update public.fo_cables set destino_olt_id=null, destino_infra_id=null where destino_infra_id=p_id;\n  elsif p_kind='cable' then\n    update public.fo_cables set map_removed_at=at_time where id=p_id;\n  else\n    insert into public.fo_hilo_estados(cable_id,hilo_index,map_removed_at) values(p_id,p_hilo,at_time)\n      on conflict(cable_id,hilo_index) do update set map_removed_at=excluded.map_removed_at;\n  end if;\n  perform public.log_admin_audit('network_map', p_kind || '_remove', p_id::text, s, null);\n  return jsonb_build_object('id',p_id,'kind',p_kind,'hilo',p_hilo,'removedAt',at_time,'fusionIds',to_jsonb(fusion_ids),\n    'thread',case when p_kind='hilo' then (select to_jsonb(h) from public.fo_hilo_estados h where cable_id=p_id and hilo_index=p_hilo) end);\nend $function$\n",
+        "anon_execute": false
+      },
+      {
+        "proname": "guard_cable_endpoint_unlink",
+        "prosecdef": true,
+        "proacl": [
+          "postgres=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.guard_cable_endpoint_unlink()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\ndeclare\n  unlinking_origen boolean;\n  unlinking_destino boolean;\nbegin\n  unlinking_origen := (old.origen_olt_id is not null or old.origen_infra_id is not null)\n    and new.origen_olt_id is null and new.origen_infra_id is null;\n  unlinking_destino := (old.destino_olt_id is not null or old.destino_infra_id is not null)\n    and new.destino_olt_id is null and new.destino_infra_id is null;\n\n  if not (unlinking_origen or unlinking_destino) then\n    return new;\n  end if;\n\n  if public.current_user_role() is distinct from 'SUPERADMIN' then\n    raise exception using errcode = '42501',\n      message = 'Solo SUPERADMIN puede desvincular un extremo ya conectado.';\n  end if;\n\n  if unlinking_origen then\n    insert into public.fo_cable_endpoint_unlink_log(cable_id, extremo, previous_olt_id, previous_infra_id, unlinked_by)\n      values (new.id, 'origen', old.origen_olt_id, old.origen_infra_id, auth.uid());\n  end if;\n  if unlinking_destino then\n    insert into public.fo_cable_endpoint_unlink_log(cable_id, extremo, previous_olt_id, previous_infra_id, unlinked_by)\n      values (new.id, 'destino', old.destino_olt_id, old.destino_infra_id, auth.uid());\n  end if;\n  return new;\nend $function$\n",
+        "anon_execute": false
+      }
+    ]
+  },
+  {
+    "section": "advances",
+    "count": 0
+  }
+]

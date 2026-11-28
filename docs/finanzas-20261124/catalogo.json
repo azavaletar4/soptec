@@ -1,0 +1,1237 @@
+[
+  {
+    "section": "context",
+    "read_only": "on",
+    "at": "2026-11-24T14:46:41.890952+00:00",
+    "timezone": "UTC"
+  },
+  {
+    "section": "columns",
+    "rows": [
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "client_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "tipo",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "monto",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "saldo_resultante",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "invoice_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "auth.uid()"
+      },
+      {
+        "table_name": "client_credit_movements",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "contract_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "event_type",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "invoice_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "detail",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "auth.uid()"
+      },
+      {
+        "table_name": "debt_hold_events",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "client_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "monto",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "motivo",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "estado",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'pendiente'::text"
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "invoice_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "lote_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "auth.uid()"
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "applied_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion",
+        "column_name": "contract_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "criterio",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "criterio_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "motivo",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "monto",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "porcentaje",
+        "data_type": "numeric",
+        "numeric_precision": 5,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "clientes_afectados",
+        "data_type": "integer",
+        "numeric_precision": 32,
+        "numeric_scale": 0,
+        "column_default": "0"
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "auth.uid()"
+      },
+      {
+        "table_name": "descuentos_compensacion_lotes",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "invoice_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "tipo",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "descripcion",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "monto",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "referido_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoice_adjustments",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "invoice_number",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "contract_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "client_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "period_start",
+        "data_type": "date",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "period_end",
+        "data_type": "date",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "amount",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "due_date",
+        "data_type": "date",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "status",
+        "data_type": "USER-DEFINED",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'pending'::invoice_status"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "paid_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "payment_method",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "notes",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "created_by",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "auth.uid()"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "amount_paid",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "invoices",
+        "column_name": "amount_due",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "gen_random_uuid()"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "contract_number",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "client_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "plan_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "monthly_fee",
+        "data_type": "numeric",
+        "numeric_precision": 10,
+        "numeric_scale": 2,
+        "column_default": "0"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "status",
+        "data_type": "USER-DEFINED",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'active'::contract_status"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "start_date",
+        "data_type": "date",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "CURRENT_DATE"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "end_date",
+        "data_type": "date",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "billing_day",
+        "data_type": "integer",
+        "numeric_precision": 32,
+        "numeric_scale": 0,
+        "column_default": "1"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "payment_method",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'cash'::text"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "updated_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "now()"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "mikrotik_device_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "pppoe_username",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "mikrotik_profile",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "xui_line_id",
+        "data_type": "integer",
+        "numeric_precision": 32,
+        "numeric_scale": 0,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "xui_username",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "debt_hold_status",
+        "data_type": "USER-DEFINED",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'none'::debt_hold_status"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "debt_hold_flagged_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "debt_hold_applied_at",
+        "data_type": "timestamp with time zone",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "debt_hold_invoice_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "mikrotik_profile_before_hold",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "installation_address",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "installation_reference",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "latitude",
+        "data_type": "double precision",
+        "numeric_precision": 53,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "longitude",
+        "data_type": "double precision",
+        "numeric_precision": 53,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "zone_id",
+        "data_type": "uuid",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "client_code",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "priority",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'medium'::text"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "service_type",
+        "data_type": "USER-DEFINED",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "'internet_combo'::contract_service_type"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "is_courtesy",
+        "data_type": "boolean",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": "false"
+      },
+      {
+        "table_name": "service_contracts",
+        "column_name": "courtesy_reason",
+        "data_type": "text",
+        "numeric_precision": null,
+        "numeric_scale": null,
+        "column_default": null
+      }
+    ]
+  },
+  {
+    "section": "policies",
+    "rows": [
+      {
+        "tablename": "client_credit_movements",
+        "policyname": "client_credit_movements_billing_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "debt_hold_events",
+        "policyname": "debt_hold_events_billing_staff_insert",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "INSERT",
+        "qual": null,
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "debt_hold_events",
+        "policyname": "debt_hold_events_billing_staff_select",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "SELECT",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": null
+      },
+      {
+        "tablename": "descuentos_compensacion",
+        "policyname": "descuentos_compensacion_admin_only",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role]))"
+      },
+      {
+        "tablename": "descuentos_compensacion_lotes",
+        "policyname": "descuentos_compensacion_lotes_admin_only",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role]))"
+      },
+      {
+        "tablename": "fo_cables",
+        "policyname": "fo_cables_staff_only",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'TECNICO_RED'::user_role, 'SOPORTE'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'TECNICO_RED'::user_role, 'SOPORTE'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "invoice_adjustments",
+        "policyname": "invoice_adjustments_billing_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "invoices",
+        "policyname": "invoices_delete_superadmin",
+        "roles": [
+          "public"
+        ],
+        "cmd": "DELETE",
+        "qual": "(current_user_role() = 'SUPERADMIN'::user_role)",
+        "with_check": null
+      },
+      {
+        "tablename": "invoices",
+        "policyname": "invoices_insert_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "INSERT",
+        "qual": null,
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "invoices",
+        "policyname": "invoices_select_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "SELECT",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": null
+      },
+      {
+        "tablename": "invoices",
+        "policyname": "invoices_update_staff",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "UPDATE",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'FACTURACION'::user_role]))"
+      },
+      {
+        "tablename": "service_contracts",
+        "policyname": "service_contracts_staff_only",
+        "roles": [
+          "authenticated"
+        ],
+        "cmd": "ALL",
+        "qual": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'TECNICO_RED'::user_role, 'SOPORTE'::user_role, 'FACTURACION'::user_role]))",
+        "with_check": "(current_user_role() = ANY (ARRAY['SUPERADMIN'::user_role, 'ADMIN'::user_role, 'TECNICO_RED'::user_role, 'SOPORTE'::user_role, 'FACTURACION'::user_role]))"
+      }
+    ]
+  },
+  {
+    "section": "constraints",
+    "rows": [
+      {
+        "relname": "client_credit_movements",
+        "conname": "client_credit_movements_client_id_fkey",
+        "definition": "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+      },
+      {
+        "relname": "client_credit_movements",
+        "conname": "client_credit_movements_created_by_fkey",
+        "definition": "FOREIGN KEY (created_by) REFERENCES profiles(id)"
+      },
+      {
+        "relname": "client_credit_movements",
+        "conname": "client_credit_movements_invoice_id_fkey",
+        "definition": "FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL"
+      },
+      {
+        "relname": "client_credit_movements",
+        "conname": "client_credit_movements_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "relname": "client_credit_movements",
+        "conname": "client_credit_movements_tipo_check",
+        "definition": "CHECK ((tipo = ANY (ARRAY['pago_excedente'::text, 'consumo_saldo_favor'::text, 'referido_sobrante'::text, 'averia_sobrante'::text, 'ajuste_manual'::text])))"
+      },
+      {
+        "relname": "debt_hold_events",
+        "conname": "debt_hold_events_contract_id_fkey",
+        "definition": "FOREIGN KEY (contract_id) REFERENCES service_contracts(id) ON DELETE CASCADE"
+      },
+      {
+        "relname": "debt_hold_events",
+        "conname": "debt_hold_events_created_by_fkey",
+        "definition": "FOREIGN KEY (created_by) REFERENCES profiles(id)"
+      },
+      {
+        "relname": "debt_hold_events",
+        "conname": "debt_hold_events_event_type_check",
+        "definition": "CHECK ((event_type = ANY (ARRAY['flagged'::text, 'applied'::text, 'reactivated'::text, 'error'::text])))"
+      },
+      {
+        "relname": "debt_hold_events",
+        "conname": "debt_hold_events_invoice_id_fkey",
+        "definition": "FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL"
+      },
+      {
+        "relname": "debt_hold_events",
+        "conname": "debt_hold_events_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "relname": "invoice_adjustments",
+        "conname": "invoice_adjustments_invoice_id_fkey",
+        "definition": "FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE"
+      },
+      {
+        "relname": "invoice_adjustments",
+        "conname": "invoice_adjustments_monto_check",
+        "definition": "CHECK ((monto > (0)::numeric))"
+      },
+      {
+        "relname": "invoice_adjustments",
+        "conname": "invoice_adjustments_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "relname": "invoice_adjustments",
+        "conname": "invoice_adjustments_referido_id_fkey",
+        "definition": "FOREIGN KEY (referido_id) REFERENCES referidos(id) ON DELETE SET NULL"
+      },
+      {
+        "relname": "invoice_adjustments",
+        "conname": "invoice_adjustments_tipo_check",
+        "definition": "CHECK ((tipo = ANY (ARRAY['averia'::text, 'referido'::text, 'saldo_a_favor'::text, 'promo_4to_gratis'::text])))"
+      },
+      {
+        "relname": "invoices",
+        "conname": "invoices_client_id_fkey",
+        "definition": "FOREIGN KEY (client_id) REFERENCES clients(id)"
+      },
+      {
+        "relname": "invoices",
+        "conname": "invoices_contract_id_fkey",
+        "definition": "FOREIGN KEY (contract_id) REFERENCES service_contracts(id)"
+      },
+      {
+        "relname": "invoices",
+        "conname": "invoices_created_by_fkey",
+        "definition": "FOREIGN KEY (created_by) REFERENCES profiles(id)"
+      },
+      {
+        "relname": "invoices",
+        "conname": "invoices_invoice_number_key",
+        "definition": "UNIQUE (invoice_number)"
+      },
+      {
+        "relname": "invoices",
+        "conname": "invoices_pkey",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ]
+  },
+  {
+    "section": "indexes",
+    "rows": [
+      {
+        "tablename": "debt_hold_events",
+        "indexdef": "CREATE UNIQUE INDEX debt_hold_events_pkey ON public.debt_hold_events USING btree (id)"
+      },
+      {
+        "tablename": "debt_hold_events",
+        "indexdef": "CREATE INDEX idx_debt_hold_events_contract ON public.debt_hold_events USING btree (contract_id, created_at DESC)"
+      },
+      {
+        "tablename": "descuentos_compensacion",
+        "indexdef": "CREATE UNIQUE INDEX descuentos_compensacion_pkey ON public.descuentos_compensacion USING btree (id)"
+      },
+      {
+        "tablename": "descuentos_compensacion",
+        "indexdef": "CREATE INDEX idx_descuentos_compensacion_client ON public.descuentos_compensacion USING btree (client_id, estado)"
+      },
+      {
+        "tablename": "descuentos_compensacion",
+        "indexdef": "CREATE INDEX idx_descuentos_compensacion_contract ON public.descuentos_compensacion USING btree (contract_id) WHERE (contract_id IS NOT NULL)"
+      },
+      {
+        "tablename": "invoice_adjustments",
+        "indexdef": "CREATE UNIQUE INDEX invoice_adjustments_pkey ON public.invoice_adjustments USING btree (id)"
+      },
+      {
+        "tablename": "invoice_adjustments",
+        "indexdef": "CREATE INDEX idx_invoice_adjustments_invoice ON public.invoice_adjustments USING btree (invoice_id)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE UNIQUE INDEX invoices_pkey ON public.invoices USING btree (id)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE UNIQUE INDEX invoices_invoice_number_key ON public.invoices USING btree (invoice_number)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE INDEX idx_invoices_client_id ON public.invoices USING btree (client_id)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE INDEX idx_invoices_contract_id ON public.invoices USING btree (contract_id)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE INDEX idx_invoices_status ON public.invoices USING btree (status)"
+      },
+      {
+        "tablename": "invoices",
+        "indexdef": "CREATE INDEX idx_invoices_due_date ON public.invoices USING btree (due_date)"
+      }
+    ]
+  },
+  {
+    "section": "triggers",
+    "rows": [
+      {
+        "relname": "invoices",
+        "tgname": "trg_invoices_amount_due",
+        "definition": "CREATE TRIGGER trg_invoices_amount_due BEFORE INSERT ON public.invoices FOR EACH ROW EXECUTE FUNCTION set_invoice_amount_due()"
+      },
+      {
+        "relname": "invoices",
+        "tgname": "trg_invoices_audit_delete",
+        "definition": "CREATE TRIGGER trg_invoices_audit_delete BEFORE DELETE ON public.invoices FOR EACH ROW EXECUTE FUNCTION audit_invoice_delete()"
+      },
+      {
+        "relname": "invoices",
+        "tgname": "trg_invoices_auto_credit",
+        "definition": "CREATE TRIGGER trg_invoices_auto_credit AFTER INSERT ON public.invoices FOR EACH ROW EXECUTE FUNCTION apply_invoice_credits()"
+      },
+      {
+        "relname": "invoices",
+        "tgname": "trg_invoices_number",
+        "definition": "CREATE TRIGGER trg_invoices_number BEFORE INSERT ON public.invoices FOR EACH ROW EXECUTE FUNCTION set_invoice_number()"
+      },
+      {
+        "relname": "invoices",
+        "tgname": "trg_invoices_updated_at",
+        "definition": "CREATE TRIGGER trg_invoices_updated_at BEFORE UPDATE ON public.invoices FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+      },
+      {
+        "relname": "service_contracts",
+        "tgname": "contract_administrative_guard",
+        "definition": "CREATE TRIGGER contract_administrative_guard BEFORE INSERT OR UPDATE OF status, client_id ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION contract_administrative_guard()"
+      },
+      {
+        "relname": "service_contracts",
+        "tgname": "trg_contracts_discarded_prospect_guard",
+        "definition": "CREATE TRIGGER trg_contracts_discarded_prospect_guard BEFORE INSERT OR UPDATE OF client_id, status ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION guard_discarded_prospect_child()"
+      },
+      {
+        "relname": "service_contracts",
+        "tgname": "trg_service_contracts_free_nap_puerto",
+        "definition": "CREATE TRIGGER trg_service_contracts_free_nap_puerto BEFORE DELETE ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION free_nap_puerto_on_contract_delete()"
+      },
+      {
+        "relname": "service_contracts",
+        "tgname": "trg_service_contracts_number",
+        "definition": "CREATE TRIGGER trg_service_contracts_number BEFORE INSERT ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION set_contract_number()"
+      },
+      {
+        "relname": "service_contracts",
+        "tgname": "trg_service_contracts_updated_at",
+        "definition": "CREATE TRIGGER trg_service_contracts_updated_at BEFORE UPDATE ON public.service_contracts FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+      }
+    ]
+  },
+  {
+    "section": "functions",
+    "rows": [
+      {
+        "proname": "generate_invoice_number",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.generate_invoice_number()\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  current_year int := extract(year from now())::int;\r\n  seq_value    int;\r\nbegin\r\n  insert into public.invoice_number_counters (year, last_value)\r\n  values (current_year, 1)\r\n  on conflict (year) do update\r\n    set last_value = public.invoice_number_counters.last_value + 1\r\n  returning last_value into seq_value;\r\n\r\n  return 'FAC-' || current_year::text || '-' || lpad(seq_value::text, 5, '0');\r\nend;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "set_invoice_number",
+        "prosecdef": false,
+        "proconfig": null,
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.set_invoice_number()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  if new.invoice_number is null then\r\n    new.invoice_number := public.generate_invoice_number();\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "current_user_role",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.current_user_role()\n RETURNS user_role\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select role from public.profiles where id = auth.uid() and active;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "set_invoice_amount_due",
+        "prosecdef": false,
+        "proconfig": null,
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.set_invoice_amount_due()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  if new.amount_due is null then\r\n    new.amount_due := case when new.status = 'paid' then 0 else new.amount end;\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "crear_descuento_compensacion_masivo",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.crear_descuento_compensacion_masivo(p_criterio text, p_criterio_id uuid, p_motivo text, p_monto numeric DEFAULT NULL::numeric, p_porcentaje numeric DEFAULT NULL::numeric)\n RETURNS TABLE(lote_id uuid, clientes_afectados integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_lote_id uuid;\n  v_client_id uuid;\n  v_contract_id uuid;\n  v_ont_count int;\n  v_monthly numeric(10, 2);\n  v_monto_cliente numeric(10, 2);\n  v_count int := 0;\nbegin\n  if public.current_user_role() not in ('SUPERADMIN', 'ADMIN') then\n    raise exception 'Solo ADMIN/SUPERADMIN pueden aplicar descuentos por averia masiva';\n  end if;\n  if p_criterio not in ('zona', 'olt', 'nap') then\n    raise exception 'Criterio invalido: %', p_criterio;\n  end if;\n  if (p_monto is null) = (p_porcentaje is null) then\n    raise exception 'Indica exactamente uno: monto fijo o porcentaje';\n  end if;\n\n  insert into public.descuentos_compensacion_lotes (criterio, criterio_id, motivo, monto, porcentaje)\n  values (p_criterio, p_criterio_id, p_motivo, p_monto, p_porcentaje)\n  returning id into v_lote_id;\n\n  for v_client_id in\n    select distinct c.id\n      from public.clients c\n     where (p_criterio = 'zona' and c.zone_id = p_criterio_id)\n        or (p_criterio = 'olt' and exists (\n              select 1 from public.olt_onts o where o.retired_at is null and o.client_id = c.id and o.olt_device_id = p_criterio_id\n            ))\n        or (p_criterio = 'nap' and exists (\n              select 1 from public.fo_nap_puertos n where n.client_id = c.id and n.infra_elemento_id = p_criterio_id\n            ))\n  loop\n    v_contract_id := null;\n\n    if p_criterio = 'olt' then\n      -- Solo se resuelve el contrato si hay exactamente UN ont de este\n      -- cliente en esta OLT (y ese ont ya tiene contract_id, Fase 37).\n      select count(*) into v_ont_count\n        from public.olt_onts o\n       where o.retired_at is null and o.client_id = v_client_id and o.olt_device_id = p_criterio_id;\n\n      if v_ont_count = 1 then\n        select o.contract_id into v_contract_id\n          from public.olt_onts o\n         where o.retired_at is null and o.client_id = v_client_id and o.olt_device_id = p_criterio_id;\n      end if;\n    end if;\n\n    if p_porcentaje is not null then\n      if v_contract_id is not null then\n        select monthly_fee into v_monthly from public.service_contracts where id = v_contract_id;\n      end if;\n      if v_monthly is null then\n        select monthly_fee into v_monthly\n          from public.service_contracts\n         where client_id = v_client_id and status = 'active'\n         order by created_at desc\n         limit 1;\n      end if;\n      if v_monthly is null then\n        continue; -- sin contrato activo, no hay mensualidad de la que sacar el %\n      end if;\n      v_monto_cliente := round(v_monthly * p_porcentaje / 100, 2);\n    else\n      v_monto_cliente := p_monto;\n    end if;\n\n    if v_monto_cliente > 0 then\n      insert into public.descuentos_compensacion (client_id, contract_id, monto, motivo, lote_id)\n      values (v_client_id, v_contract_id, v_monto_cliente, p_motivo, v_lote_id);\n      v_count := v_count + 1;\n    end if;\n\n    v_monthly := null;\n  end loop;\n\n  update public.descuentos_compensacion_lotes set clientes_afectados = v_count where id = v_lote_id;\n\n  return query select v_lote_id, v_count;\nend;\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "apply_invoice_credits",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.apply_invoice_credits()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_averia          record;\r\n  v_averia_amt      numeric(10, 2);\r\n  v_referido        record;\r\n  v_referido_amt    numeric(10, 2) := 0;\r\n  v_leftover        numeric(10, 2) := 0;\r\n  v_saldo           numeric(10, 2) := 0;\r\n  v_saldo_amt       numeric(10, 2) := 0;\r\n  v_remaining       numeric(10, 2);\r\n  v_nuevo_saldo     numeric(10, 2);\r\nbegin\r\n  if new.status <> 'pending' then\r\n    return new;\r\n  end if;\r\n\r\n  v_remaining := new.amount;\r\n\r\n  -- 1) Descuentos por averia/compensacion pendientes de ESTE contrato +\r\n  -- los generales del cliente (contract_id null), en el orden en que se\r\n  -- crearon. Antes de la Fase 37 se aplicaban TODOS los del cliente sin\r\n  -- filtrar por contrato, mezclando compensaciones de una linea con las\r\n  -- facturas de otra.\r\n  for v_averia in\r\n    select * from public.descuentos_compensacion\r\n     where client_id = new.client_id\r\n       and estado = 'pendiente'\r\n       and (contract_id is null or contract_id = new.contract_id)\r\n     order by created_at asc\r\n  loop\r\n    v_averia_amt := least(v_averia.monto, greatest(v_remaining, 0));\r\n\r\n    if v_averia_amt > 0 then\r\n      insert into public.invoice_adjustments (invoice_id, tipo, descripcion, monto)\r\n      values (\r\n        new.id,\r\n        'averia',\r\n        'Descuento por compensación de servicio: ' || v_averia.motivo || ' - S/ ' || to_char(v_averia_amt, 'FM999999990.00'),\r\n        v_averia_amt\r\n      );\r\n      v_remaining := v_remaining - v_averia_amt;\r\n    end if;\r\n\r\n    update public.descuentos_compensacion\r\n       set estado = 'aplicado', invoice_id = new.id, applied_at = now()\r\n     where id = v_averia.id;\r\n\r\n    -- Si el descuento era mayor a lo que quedaba de factura, el sobrante\r\n    -- pasa a saldo a favor (mismo criterio que el sobrante de referido).\r\n    v_leftover := v_averia.monto - v_averia_amt;\r\n    if v_leftover > 0 then\r\n      update public.clients\r\n         set saldo_a_favor = saldo_a_favor + v_leftover\r\n       where id = new.client_id\r\n      returning saldo_a_favor into v_nuevo_saldo;\r\n\r\n      insert into public.client_credit_movements (client_id, tipo, monto, saldo_resultante, invoice_id)\r\n      values (new.client_id, 'averia_sobrante', v_leftover, v_nuevo_saldo, new.id);\r\n    end if;\r\n  end loop;\r\n\r\n  -- 2) Descuento por referido (el mas antiguo pendiente de este referente).\r\n  select r.id, r.monto_descuento, (c.first_name || ' ' || c.last_name) as referido_nombre\r\n    into v_referido\r\n    from public.referidos r\r\n    join public.clients c on c.id = r.referido_client_id\r\n   where r.referente_client_id = new.client_id\r\n     and r.estado = 'pendiente'\r\n   order by r.created_at asc\r\n   limit 1;\r\n\r\n  if found then\r\n    v_referido_amt := least(v_referido.monto_descuento, v_remaining);\r\n\r\n    insert into public.invoice_adjustments (invoice_id, tipo, descripcion, monto, referido_id)\r\n    values (\r\n      new.id,\r\n      'referido',\r\n      'Descuento por recomendación de cliente ' || v_referido.referido_nombre || ' - S/ ' || to_char(v_referido_amt, 'FM999999990.00'),\r\n      v_referido_amt,\r\n      v_referido.id\r\n    );\r\n\r\n    update public.referidos\r\n       set estado = 'aplicado', invoice_id = new.id, applied_at = now()\r\n     where id = v_referido.id;\r\n\r\n    v_remaining := v_remaining - v_referido_amt;\r\n\r\n    v_leftover := v_referido.monto_descuento - v_referido_amt;\r\n    if v_leftover > 0 then\r\n      update public.clients\r\n         set saldo_a_favor = saldo_a_favor + v_leftover\r\n       where id = new.client_id\r\n      returning saldo_a_favor into v_nuevo_saldo;\r\n\r\n      insert into public.client_credit_movements (client_id, tipo, monto, saldo_resultante, invoice_id)\r\n      values (new.client_id, 'referido_sobrante', v_leftover, v_nuevo_saldo, new.id);\r\n    end if;\r\n  end if;\r\n\r\n  -- 3) Saldo a favor previo del cliente, sobre lo que quede de la factura.\r\n  if v_remaining > 0 then\r\n    select saldo_a_favor into v_saldo from public.clients where id = new.client_id for update;\r\n\r\n    if v_saldo > 0 then\r\n      v_saldo_amt := least(v_saldo, v_remaining);\r\n\r\n      insert into public.invoice_adjustments (invoice_id, tipo, descripcion, monto)\r\n      values (new.id, 'saldo_a_favor', 'Aplicación de saldo a favor - S/ ' || to_char(v_saldo_amt, 'FM999999990.00'), v_saldo_amt);\r\n\r\n      update public.clients set saldo_a_favor = saldo_a_favor - v_saldo_amt where id = new.client_id;\r\n\r\n      insert into public.client_credit_movements (client_id, tipo, monto, saldo_resultante, invoice_id)\r\n      values (new.client_id, 'consumo_saldo_favor', -v_saldo_amt, v_saldo - v_saldo_amt, new.id);\r\n\r\n      v_remaining := v_remaining - v_saldo_amt;\r\n    end if;\r\n  end if;\r\n\r\n  update public.invoices\r\n     set amount_due = greatest(v_remaining, 0),\r\n         status = case when v_remaining <= 0 then 'paid' else status end,\r\n         paid_at = case when v_remaining <= 0 then now() else paid_at end,\r\n         payment_method = case when v_remaining <= 0 then 'credito' else payment_method end\r\n   where id = new.id;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "increment_client_saldo",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.increment_client_saldo(p_client_id uuid, p_monto numeric)\n RETURNS numeric\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_nuevo_saldo numeric(10, 2);\r\nbegin\r\n  update public.clients\r\n     set saldo_a_favor = saldo_a_favor + p_monto\r\n   where id = p_client_id\r\n  returning saldo_a_favor into v_nuevo_saldo;\r\n\r\n  return v_nuevo_saldo;\r\nend;\r\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      },
+      {
+        "proname": "audit_invoice_delete",
+        "prosecdef": true,
+        "proconfig": [
+          "search_path=public"
+        ],
+        "proacl": [
+          "=X/postgres",
+          "postgres=X/postgres",
+          "anon=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION public.audit_invoice_delete()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  perform public.log_admin_audit('invoices', 'delete', old.id::text, to_jsonb(old), null);\n  return old;\nend;\n$function$\n",
+        "anon_execute": true,
+        "authenticated_execute": true
+      }
+    ]
+  },
+  {
+    "section": "financial_tables",
+    "rows": [
+      "map_imports",
+      "map_removal_audit",
+      "caja_chica_categorias",
+      "caja_chica_movimientos",
+      "admin_audit_log",
+      "prospect_conversion_receipts",
+      "olt_ont_link_audit"
+    ]
+  },
+  {
+    "section": "discounts",
+    "batches": 0,
+    "items": 2
+  }
+]

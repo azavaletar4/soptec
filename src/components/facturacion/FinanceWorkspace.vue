@@ -17,7 +17,7 @@ import type { Invoice } from '@/types/domain';
 const FinanceReconciliation=defineAsyncComponent(()=>import('./FinanceReconciliation.vue'));
 const FinanceDueInvoices=defineAsyncComponent(()=>import('./FinanceDueInvoices.vue'));
 const router=useRouter(), store=useInvoicesStore(), auth=useAuthStore();
-const tabs=['Resumen financiero','Facturas','Cobranzas','Morosidad','Descuentos','Reportes','Auditoría'];
+const tabs=['Inicio','Facturas','Cobranzas','Morosidad','Descuentos','Reportes','Auditoría'];
 const receiptView=ref<InstanceType<typeof PaymentReceipt>|null>(null),dailyView=ref<InstanceType<typeof DailyCollections>|null>(null),mixedReceipt=ref<InstanceType<typeof MixedPaymentReceipt>|null>(null);
 const collectionsView=ref('pon'),ponCollections=ref<InstanceType<typeof PonCollections>|null>(null);
 const tab=ref(0),page=ref(1),from=ref(limaDate().slice(0,7)+'-01'),to=ref(limaDate()),mode=ref('month'),year=ref(limaDate().slice(0,4)),month=ref(limaDate().slice(5,7));
