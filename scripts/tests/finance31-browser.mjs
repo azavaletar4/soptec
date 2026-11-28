@@ -3,7 +3,7 @@ import {mkdir,writeFile,mkdtemp,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
-if(process.argv.includes('--phase32')){await import('./finance32-browser.mjs');}else{
+if(process.argv.includes('--phase33')){await import('./finance33-browser.mjs');}else if(process.argv.includes('--phase32')){await import('./finance32-browser.mjs');}else{
 const reuse=process.argv.includes('--reuse-profile')?process.argv[process.argv.indexOf('--reuse-profile')+1]:null;
 const out=resolve('docs/finanzas-fase31b1-20261128'),review=process.argv.includes('--review')||!!reuse;await mkdir(out,{recursive:true});
 const profile=reuse??await mkdtemp(join(tmpdir(),'rayco31-'));

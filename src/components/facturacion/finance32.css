@@ -8,3 +8,13 @@
 @media(max-width:1400px) and (min-width:1000px){.finance-control-cards{gap:7px}.finance-control-cards>button{padding:10px}.finance-control-cards .control-label{font-size:10px}.finance-dashboard-metrics strong{font-size:21px}.finance-dashboard-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}.finance-visual-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1000px){.finance-control-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.finance-comparison-grid{grid-template-columns:1fr}.finance-agenda{max-width:96vw}}
 @media(max-width:600px){.finance-control-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-control-cards strong{font-size:22px}.finance-timeline>li{grid-template-columns:1fr;gap:3px}.finance-pay-context>div{grid-template-columns:1fr}.finance-chart-legend{font-size:9px}}
+/* 31B.3: clarify monetary scope without adding operational assumptions. */
+.finance-control-cards .control-cycle-amount{display:block;font-size:10px;color:#7b611d;padding-bottom:5px}
+.finance-control-cards .control-balance{display:block;padding-top:6px;border-top:1px solid #e5edf3;line-height:1.5;color:#5d7083}
+.finance-control-cards .control-balance b{display:block;font-weight:600;color:#456078;font-variant-numeric:tabular-nums}
+.finance-cycle-unavailable{color:#7b611d}.finance-scope-note{font-size:11px;color:#516b83;background:#edf4fa;border-left:3px solid #7aa6c9;border-radius:4px;padding:9px 12px;margin-bottom:12px;line-height:1.5}
+.finance-debt-scope{font-size:11px;color:#41647f;font-weight:600}
+.finance-timeline>li{padding-bottom:5px;gap:14px}.finance-timeline>li>div{padding:7px 12px}.finance-timeline time{padding-top:8px}.finance-timeline p{margin:2px 0;line-height:1.4}.finance-timeline details{margin:4px 0}.finance-event-head{align-items:baseline}
+.finance-workspace .finance-filters label,.finance-workspace .finance-table-tools label{font-size:11px;color:#526b82}
+.finance-workspace .finance-table-tools button,.finance-workspace .finance-filters button{font-size:11px}.finance-workspace button:focus-visible,.pon-workspace button:focus-visible{outline:2px solid #2386be;outline-offset:2px}
+.finance-control-cards>button{display:flex;flex-direction:column;align-items:stretch}.finance-control-cards .control-label{min-height:18px}.finance-control-cards .control-balance{margin-top:auto}.finance-comparison-scope{font-size:11px;color:#795e27;line-height:1.5}
