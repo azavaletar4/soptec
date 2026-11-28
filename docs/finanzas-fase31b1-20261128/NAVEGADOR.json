@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "checks": 46,
+  "errors": [],
+  "components": "Vue reales",
+  "transport": "sintético aislado; no acredita SQL",
+  "productionRequests": 0,
+  "url": "http://127.0.0.1:5191/scripts/tests/finance31.html#/facturacion",
+  "profile": "C:/Users/USER/AppData/Local/Temp/rayco31-3dFbAT",
+  "at": "2026-11-28T20:35:05.145Z"
+}

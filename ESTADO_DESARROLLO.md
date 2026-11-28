@@ -13,6 +13,23 @@ cuando un punto deja de ser relevante (se desplegó, se cerró, se publicó),
 se resume en una línea o se retira de aquí — el detalle completo ya vive en
 la sección histórica correspondiente, no hace falta repetirlo.
 
+**28/11/2026 — Facturación Fase 31B.1, candidato LOCAL para revisión visual:**
+continuación de `da08674` en `feature/facturacion-fase31b-20261128`, worktree
+`.worktrees/finanzas-fase30-integracion`. Siete pantallas Vue diferenciadas,
+dashboard con gráficos, matriz anual compacta con orden/filtros sobre toda la
+PON, cobro rápido reutilizado, listado operativo de morosidad, beneficios,
+reportes y cronología de auditoría. 617 pruebas frontend, 89 nodos SQL en
+PostgreSQL aislado y 46 comprobaciones de navegador PASS; typecheck y build
+PASS. Servidor local y sesión ADMIN sintética abiertos en
+`http://127.0.0.1:5191/scripts/tests/finance31.html#/facturacion`.
+Compromisos: SQL nuevo solo en `scripts/lab`, probado localmente y NO aplicado
+en Cloud; frontend compatible con su ausencia. Evolución mensual histórica
+de deuda pendiente por falta de snapshots. Entrega, capturas, alcance y límites:
+`docs/finanzas-fase31b1-20261128/ENTREGA.md`; SHA exacto tras commit en
+`scripts/inventory-auth-lab/runtime/finance31/CANDIDATO.json`.
+Sin producción, push, merge, scheduler, cortes, reconexiones ni mensajes reales.
+Revisión visual del propietario pendiente; no autoriza publicar ni otra fase.
+
 **Fase 30 (Caja Chica rediseñada + responsables/categorías administrables + mejoras de Facturación) — DESPLEGADA y PROBADA FUNCIONALMENTE (28/11/2026, autorizado expresamente):** migración `20261202090000_caja_chica_responsables_categorias_fase30.sql` ya estaba aplicada en Supabase producción desde el 28/11 (sesión anterior, no reaplicada aquí). Frontend integrado por cherry-pick selectivo de los commits `133d8e9`/`7ec54e7`/`d6dbdb4` (rama `feat/finanzas-fase2-20261124`) sobre la base REAL de producción identificada por `org.opencontainers.image.revision` del contenedor en vivo (`6389357a04e3`, rama `release/finance-caja-fase28-20261126`) — no `preview-fase174` ni `main`, ambas hipótesis previas descartadas con evidencia. Candidato: rama `integration/finanzas-fase30-sobre-produccion-20261128`, commit `b96d4da` (worktree `.worktrees/finanzas-fase30-integracion`). Preservación: tag `preservacion/produccion-real-20261128` sobre `6389357`. Diferencia final vs. producción: exactamente 16 archivos (los 9 propios de Fase 30 + `package.json` + 2 tests + `src/types/domain.ts`, puramente aditivo + `DECISIONES_FINANCIERAS.md` nuevo) — cero arrastre de otras fases.
 
 `prepare`/`build` reales contra la VM (`scripts/frontend-consolidation-release.cjs`, `deploy/finanzas-fase30-scope.json`) fallaron dos veces antes de pasar, ambas causas reales corregidas sin relajar ningún control: (1) `release-source.json` local (gitignored) tenía solo `{"commit":...}` en vez del snapshot completo con hashes — causaba `KeyError:'files'` en `frontend-consolidation-release.py:118` (`domain.ts` NO era la causa, se descartó con traceback real); corregido regenerando el snapshot con `node scripts/frontend-release-build.mjs --export-snapshot` desde el commit exacto. (2) con el snapshot correcto, `frontendSources` le faltaban `package.json` (solo agrega un script npm, sin dependencias nuevas) y 2 tests ya cherry-pickeados, y `frontendAssets` le faltaban 2 chunks + `index.css` que cambian de contenido por depender de `financeCash.ts`/`financeMoney.ts` ya modificados (confirmado por diff que `MixedPaymentReceipt.vue`/`FinanceReconciliation.vue` siguen byte-idénticos — cascada de compilación de Vite, no código ajeno). Con el scope corregido: `prepare` → `prepared:true, rollbackTested:true`; `build` → `built:true, reproducible:true (doble build), contractGuardValidatedReadOnly:true, artifactCount:146`; ambos con `servicesChanged:false` (producción no tocada hasta el deploy).
