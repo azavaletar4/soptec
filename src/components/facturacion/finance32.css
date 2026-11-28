@@ -12,7 +12,7 @@
 .finance-control-cards .control-cycle-amount{display:block;font-size:10px;color:#7b611d;padding-bottom:5px}
 .finance-control-cards .control-balance{display:block;padding-top:6px;border-top:1px solid #e5edf3;line-height:1.5;color:#5d7083}
 .finance-control-cards .control-balance b{display:block;font-weight:600;color:#456078;font-variant-numeric:tabular-nums}
-.finance-cycle-unavailable{color:#7b611d}.finance-scope-note{font-size:11px;color:#516b83;background:#edf4fa;border-left:3px solid #7aa6c9;border-radius:4px;padding:9px 12px;margin-bottom:12px;line-height:1.5}
+.finance-cycle-unavailable{color:#7b611d}.finance-cycle-amount{font-variant-numeric:tabular-nums}.finance-cycle-amount small{display:block;color:#7b8b9a;font-weight:400}.finance-scope-note{font-size:11px;color:#516b83;background:#edf4fa;border-left:3px solid #7aa6c9;border-radius:4px;padding:9px 12px;margin-bottom:12px;line-height:1.5}
 .finance-debt-scope{font-size:11px;color:#41647f;font-weight:600}
 .finance-timeline>li{padding-bottom:5px;gap:14px}.finance-timeline>li>div{padding:7px 12px}.finance-timeline time{padding-top:8px}.finance-timeline p{margin:2px 0;line-height:1.4}.finance-timeline details{margin:4px 0}.finance-event-head{align-items:baseline}
 .finance-workspace .finance-filters label,.finance-workspace .finance-table-tools label{font-size:11px;color:#526b82}
