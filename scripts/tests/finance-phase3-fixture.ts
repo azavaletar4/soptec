@@ -38,7 +38,7 @@ export function installPhase3Lab(invoices:any[],payments:any[],audit:any[]){
    case 8:return {modality:null,billingDay:null,graceDays:null,lastPayment:null,debtHold:'none',legacyBillingDay:null,isCourtesy:true,courtesyReason:'Módem de oficina'};
    // Cortesía confirmada CON modalidad ya definida - la cortesía igual gana.
    case 9:{const due=isoDaysAgo(10),lp=oneMonthAgo(due);return {modality:'adelantado',billingDay:dayOf(due),graceDays:7,lastPayment:lp,debtHold:'none',legacyBillingDay:dayOf(due),isCourtesy:true,courtesyReason:'Familiar con beneficio'};}
-   default:{const future=new Date();future.setDate(future.getDate()+10);const lp=future.toISOString().slice(0,10);return {modality:'adelantado',billingDay:dayOf(lp),graceDays:7,lastPayment:lp,debtHold:'none',legacyBillingDay:dayOf(lp),isCourtesy:false,courtesyReason:null};}
+   default:{const future=new Date();future.setDate(future.getDate()+3+(n%3)*7);const lp=oneMonthAgo(future.toISOString().slice(0,10));return {modality:'adelantado',billingDay:dayOf(lp),graceDays:7,lastPayment:lp,debtHold:'none',legacyBillingDay:dayOf(lp),isCourtesy:false,courtesyReason:null};}
   }
  };
  const collectionOf=(demo:ReturnType<typeof billingDemo>)=>{

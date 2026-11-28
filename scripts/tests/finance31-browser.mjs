@@ -3,6 +3,7 @@ import {mkdir,writeFile,mkdtemp,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
+if(process.argv.includes('--phase32')){await import('./finance32-browser.mjs');}else{
 const reuse=process.argv.includes('--reuse-profile')?process.argv[process.argv.indexOf('--reuse-profile')+1]:null;
 const out=resolve('docs/finanzas-fase31b1-20261128'),review=process.argv.includes('--review')||!!reuse;await mkdir(out,{recursive:true});
 const profile=reuse??await mkdtemp(join(tmpdir(),'rayco31-'));
@@ -54,3 +55,5 @@ try{
  assert.deepEqual(errors,[]);checks++;
  await click('Inicio');await shot('08-inicio-final');await writeFile(join(out,'NAVEGADOR.json'),JSON.stringify({status:'PASS',checks,errors,components:'Vue reales',transport:'sintético aislado; no acredita SQL',productionRequests:0,url:'http://127.0.0.1:5191/scripts/tests/finance31.html#/facturacion',profile,at:new Date().toISOString()},null,2));console.log(JSON.stringify({status:'PASS',checks,errors,profile,review}));
 }catch(e){await writeFile(join(out,'NAVEGADOR-ERROR.json'),JSON.stringify({error:String(e),errors},null,2));throw e;}finally{ws?.close();if(!review)chrome?.kill();else chrome?.unref();}
+
+}

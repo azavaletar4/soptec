@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useFinanceNotice} from '@/lib/financeNotice';
 import {computed,onBeforeUnmount,onMounted,ref,watch} from 'vue';import {supabase} from '@/lib/supabase';
 import {readFinanceWorkbook,listWorkbookSheetNames,zoneSheetAbbreviation,draftSheet,importTotals,monthCandidate,normalizeHeader,groupExcelRowsByContract,findExcelHint,suggestModalityFromColors,type WorkbookPreview,type ImportRow,type SheetMapping,type ExcelContractHint,type ModalitySuggestion} from '@/lib/financeReconciliation';
 import {formatPen,penCents,limaDate} from '@/lib/financeMoney';
@@ -10,6 +11,7 @@ type Candidate={id:string;contract_number:string;client_code:string;customer:str
 type Invoice={id:string;invoice_number:string;amount:string;amount_due:string;period_start:string;period_end:string;finance_reconciled:boolean;finance_origin:string};
 type Compared={key:string;candidateCount:number;candidates:Candidate[];invoices:Invoice[];possiblePayments:{id:string;amount:string;method:string;reference:string;reversed_at:string|null}[]};
 const file=ref<WorkbookPreview|null>(null),sheetIndex=ref(0),error=ref(''),notice=ref(''),busy=ref(false),rows=ref<ImportRow[]>([]),warnings=ref<Record<string,string>>({}),compared=ref<Record<string,Compared>>({}),page=ref(1),year=ref(''),confirmedMapping=ref(false);
+useFinanceNotice(notice);
 const fileBytes=ref<ArrayBuffer|null>(null),availableSheetNames=ref<string[]>([]),pickedSheetName=ref('');
 const context=ref<{canApply:boolean;collectors:{id:string;name:string}[]}|null>(null),startedOn=ref(''),label=ref('Conciliación de Google Sheets'),batchReason=ref(''),originalCollector=ref(''),batchId=ref(''),reviewOpen=ref(false),outcome=ref<Record<string,unknown>|null>(null);
 const mapping=ref<SheetMapping>({zoneId:'',contract:'',subscriber:'',customer:'',fee:'',date:'',method:'',reference:'',months:{},mode:'matrix',amountColumn:'',periodColumn:''}),monthColumns=ref<string[]>([]);

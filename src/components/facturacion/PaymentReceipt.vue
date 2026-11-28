@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useFinanceNotice} from '@/lib/financeNotice';
 import CommercialReceipt from './CommercialReceipt.vue';
 import {commercialReceiptMessage} from '@/lib/commercialReceipt';
 import {computed,ref,nextTick} from 'vue';
@@ -7,6 +8,7 @@ import {receiptBrandLogo} from '@/lib/receiptBrand';
 import {receiptFilename,type FinanceReceipt} from '@/lib/financeReceipts';
 import {makeReceiptPdf} from '@/lib/receiptPdf';
 const opened=ref(false),busy=ref(false),error=ref(''),status=ref(''),paymentId=ref(''),receipt=ref<FinanceReceipt|null>(null);
+useFinanceNotice(status);
 const message=computed(()=>receipt.value&&!receipt.value.reversal?commercialReceiptMessage(receipt.value):'');
 async function refresh(){const {data,error:e}=await supabase.rpc('finance_receipt',{p_payment_id:paymentId.value});if(e)throw Error(e.message);receipt.value=data as FinanceReceipt;return receipt.value;}
 async function open(id:string){paymentId.value=id;receipt.value=null;opened.value=true;error.value='';status.value='';busy.value=true;try{await refresh();}catch(e){error.value=String(e);}finally{busy.value=false;}}

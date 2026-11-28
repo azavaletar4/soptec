@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "checks": 67,
+  "errors": [],
+  "url": "http://127.0.0.1:5192/facturacion",
+  "realMain": true,
+  "realRouter": true,
+  "transport": "sintético aislado",
+  "profile": "C:\\Users\\USER\\AppData\\Local\\Temp\\rayco31-6ci2Vr",
+  "productionRequests": 0,
+  "at": "2026-11-28T21:26:01.901Z"
+}

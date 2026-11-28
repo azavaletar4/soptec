@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useFinanceNotice} from '@/lib/financeNotice';
 import {computed,ref} from 'vue';import {supabase} from '@/lib/supabase';import {formatPen} from '@/lib/financeMoney';
 defineProps<{zones:{id:string;name:string}[]}>();const emit=defineEmits<{changed:[]}>();
 type Period={periodStart:string;periodEnd:string;issueDate:string;dueDate:string;graceEndDate:string|null;amount:string;eligibleForSuspension:boolean};
@@ -6,6 +7,7 @@ type Row={contractId:string;contractNumber:string;clientCode:string;customer:str
 async function rpc<T>(name:string,args:Record<string,unknown>={}){const r=await supabase.rpc(name,args);if(r.error)throw Error(r.error.message);return r.data as T;}
 const zone=ref(''),search=ref(''),results=ref<{id:string;contract_number:string;client_code:string;customer:string}[]>([]),picked=ref<{id:string;contract_number:string;customer:string}[]>([]);
 const rows=ref<Row[]>([]),selected=ref<Set<string>>(new Set()),busy=ref(false),error=ref(''),notice=ref('');
+useFinanceNotice(notice);
 const batchId=ref(''),reason=ref(''),reviewOpen=ref(false),outcome=ref<Record<string,unknown>|null>(null),reviewedSnapshot=ref('');
 async function searchContracts(){if(!search.value.trim())return;error.value='';try{const data=await rpc<{id:string;contract_number:string;client_code:string;customer:string}[]>('finance_search_contracts',{p_search:search.value});results.value=data??[];}catch(e){error.value=String(e);}}
 function pick(c:{id:string;contract_number:string;client_code:string;customer:string}){if(!picked.value.some(p=>p.id===c.id))picked.value.push({id:c.id,contract_number:c.contract_number,customer:c.customer});}

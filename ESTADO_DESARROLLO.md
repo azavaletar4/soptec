@@ -13,22 +13,24 @@ cuando un punto deja de ser relevante (se desplegó, se cerró, se publicó),
 se resume en una línea o se retira de aquí — el detalle completo ya vive en
 la sección histórica correspondiente, no hace falta repetirlo.
 
-**28/11/2026 — Facturación Fase 31B.1, candidato LOCAL para revisión visual:**
-continuación de `da08674` en `feature/facturacion-fase31b-20261128`, worktree
-`.worktrees/finanzas-fase30-integracion`. Siete pantallas Vue diferenciadas,
-dashboard con gráficos, matriz anual compacta con orden/filtros sobre toda la
-PON, cobro rápido reutilizado, listado operativo de morosidad, beneficios,
-reportes y cronología de auditoría. 617 pruebas frontend, 89 nodos SQL en
-PostgreSQL aislado y 46 comprobaciones de navegador PASS; typecheck y build
-PASS. Servidor local y sesión ADMIN sintética abiertos en
-`http://127.0.0.1:5191/scripts/tests/finance31.html#/facturacion`.
-Compromisos: SQL nuevo solo en `scripts/lab`, probado localmente y NO aplicado
-en Cloud; frontend compatible con su ausencia. Evolución mensual histórica
-de deuda pendiente por falta de snapshots. Entrega, capturas, alcance y límites:
-`docs/finanzas-fase31b1-20261128/ENTREGA.md`; SHA exacto tras commit en
-`scripts/inventory-auth-lab/runtime/finance31/CANDIDATO.json`.
-Sin producción, push, merge, scheduler, cortes, reconexiones ni mensajes reales.
-Revisión visual del propietario pendiente; no autoriza publicar ni otra fase.
+**28/11/2026 — Facturación Fase 31B.2, candidato LOCAL para revisión visual:**
+el propietario aprobó visualmente 31B.1 (`10612aa`) y autorizó esta continuación
+local en `feature/facturacion-fase31b-20261128`, worktree
+`.worktrees/finanzas-fase30-integracion`. Agenda operativa con clientes únicos
+y listados, matriz más compacta, cobranza rápida con contexto, morosidad por
+contrato/mensualidad, indicadores reales de beneficios, gráficos con valores/
+porcentajes y auditoría compacta. Sin cambios de backend, RPC, RLS o reglas.
+622 pruebas frontend, 19 nodos SQL aislados y 67 comprobaciones Chrome PASS;
+typecheck/build PASS. Validado con 360 contratos (120/PON), en 1366×768,
+1920×1080 y móvil. La aplicación real (`src/main.ts`, App y router reales) queda
+abierta en `http://127.0.0.1:5192/facturacion`, sesión y datos sintéticos aislados.
+Laboratorio anterior: `http://127.0.0.1:5191/scripts/tests/finance31.html#/facturacion`.
+Compromisos productivos siguen deshabilitados; evolución histórica de deuda
+pendiente de snapshots. Pendientes para Claude Code, archivos y capturas:
+`docs/finanzas-fase31b2-20261128/ENTREGA.md`. SHA exacto tras commit en
+`scripts/inventory-auth-lab/runtime/finance32/CANDIDATO.json`.
+Sin producción, migraciones nuevas, push, merge, scheduler, cortes, reconexiones
+ni comunicaciones reales. Revisión de 31B.2 y autorización productiva pendientes.
 
 **Fase 30 (Caja Chica rediseñada + responsables/categorías administrables + mejoras de Facturación) — DESPLEGADA y PROBADA FUNCIONALMENTE (28/11/2026, autorizado expresamente):** migración `20261202090000_caja_chica_responsables_categorias_fase30.sql` ya estaba aplicada en Supabase producción desde el 28/11 (sesión anterior, no reaplicada aquí). Frontend integrado por cherry-pick selectivo de los commits `133d8e9`/`7ec54e7`/`d6dbdb4` (rama `feat/finanzas-fase2-20261124`) sobre la base REAL de producción identificada por `org.opencontainers.image.revision` del contenedor en vivo (`6389357a04e3`, rama `release/finance-caja-fase28-20261126`) — no `preview-fase174` ni `main`, ambas hipótesis previas descartadas con evidencia. Candidato: rama `integration/finanzas-fase30-sobre-produccion-20261128`, commit `b96d4da` (worktree `.worktrees/finanzas-fase30-integracion`). Preservación: tag `preservacion/produccion-real-20261128` sobre `6389357`. Diferencia final vs. producción: exactamente 16 archivos (los 9 propios de Fase 30 + `package.json` + 2 tests + `src/types/domain.ts`, puramente aditivo + `DECISIONES_FINANCIERAS.md` nuevo) — cero arrastre de otras fases.
 
