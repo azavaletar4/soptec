@@ -11,7 +11,7 @@ type EventRow={id:string;created_at:string;actor_id:string;actor_name?:string;ac
 type Benefit={id:string;tipo:string;monto:string;descripcion?:string;created_at:string;reversed_at?:string;invoice_id:string;customer?:string;contract?:string|null};
 const invoices=ref<Invoice[]>([]),events=ref<EventRow[]>([]),benefits=ref<Benefit[]>([]),courtesies=ref<Record<string,unknown>[]>([]),referrals=ref<Record<string,unknown>[]>([]);
 const busy=ref(false),error=ref(''),query=ref(''),operation=ref(''),actor=ref(''),page=ref(1),selectedInvoice=ref(''),manual=ref<Invoice|null>(null);
-type PromiseRow={id:string;contract_id:string;invoice_id:string;promised_date:string;amount:string;reason:string;superseded_at:string|null};
+type PromiseRow={id:string;contract_id:string;invoice_id:string;promised_date:string;amount:string;reason:string;superseded_at:string|null;cancelled_at:string|null};
 const promises=ref<PromiseRow[]>([]),promisesEnabled=ref(false),promiseInvoice=ref<Invoice|null>(null),promiseDate=ref(limaDate()),promiseAmount=ref(''),promiseReason=ref(''),promiseError=ref(''),promiseBusy=ref(false),promiseId=ref('');
 function openPromise(i:Invoice){promiseInvoice.value=i;promiseAmount.value=String(i.amount_due);promiseDate.value=limaDate();promiseReason.value='';promiseError.value='';promiseId.value=crypto.randomUUID();}
 async function savePromise(){if(!promiseInvoice.value||promiseBusy.value)return;promiseBusy.value=true;promiseError.value='';try{const r=await supabase.rpc('finance_save_payment_promise',{p_operation_id:promiseId.value,p_invoice_id:promiseInvoice.value.id,p_date:promiseDate.value,p_amount:promiseAmount.value,p_reason:promiseReason.value});if(r.error)throw r.error;promiseInvoice.value=null;await load();}catch(e){promiseError.value=e instanceof Error?e.message:String(e);}finally{promiseBusy.value=false;}}
@@ -23,7 +23,7 @@ async function load(){const v=++version;const {screen,zone,from,to}=props;busy.v
  const inv=await readAll<Invoice>((a,b)=>{let q=supabase.from('invoices').select('*,clients(id,first_name,last_name,phone),service_contracts!contract_id(id,contract_number,zone_id,is_courtesy,zones(id,name))').order('id').range(a,b);if(zone)q=q.eq('service_contracts.zone_id',zone);return q;});
  if(v!==version)return;invoices.value=inv.filter(i=>!zone||i.service_contracts?.zone_id===zone);
  if(screen==='debt'){
-  try{const promiseRows=await readAll<PromiseRow>((a,b)=>supabase.from('finance_payment_promises').select('*').is('superseded_at',null).order('created_at',{ascending:false}).order('id').range(a,b));if(v!==version)return;promises.value=promiseRows;promisesEnabled.value=true;}
+  try{const promiseRows=await readAll<PromiseRow>((a,b)=>supabase.from('finance_payment_promises').select('*').is('superseded_at',null).is('cancelled_at',null).order('created_at',{ascending:false}).order('id').range(a,b));if(v!==version)return;promises.value=promiseRows;promisesEnabled.value=true;}
   catch(e){promisesEnabled.value=false;promises.value=[];if(!['42P01','PGRST205','PGRST204'].includes((e as {code?:string}).code??''))throw e;}
  }
  if(screen==='benefits'){
