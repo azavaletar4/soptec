@@ -39,3 +39,13 @@ test('sin compromisos: se comporta exactamente igual que antes (compatibilidad)'
   const r = inspectDebtService(contract, ont, [overdueInvoice], today, []);
   assert.equal(r.hasVerifiedOverdue, true);
 });
+
+test('Fase 32C, bloque 3: cobro de campo pendiente de registrar por administración -> mismo mecanismo de compromiso protege contra el corte', () => {
+  // Administración creó un compromiso sobre la factura (mismo RPC/rol que
+  // Morosidad ya usa) mientras confirma el pago que el cliente dice haber
+  // entregado al técnico. La protección es genérica por invoice_id: no
+  // distingue el motivo del compromiso, solo que está vigente.
+  const r = inspectDebtService(contract, ont, [overdueInvoice], today, [{ invoice_id: overdueInvoice.id }]);
+  assert.equal(r.hasVerifiedOverdue, false);
+  assert.ok(r.reasons.includes('Compromiso de pago vigente protege este contrato.'));
+});

@@ -11,6 +11,20 @@ export interface DebtBalance { contract_id: string; finance_reconciled?: boolean
 // verificada" mientras siga vigente — nunca modifica el día de facturación
 // ni el saldo). Solo requiere el invoice_id protegido; vigente = no
 // cancelado ni reemplazado por otro compromiso (ver finance_payment_promises).
+//
+// Fase 32C, sección 3: esta misma protección —genérica por invoice_id, sin
+// importar el motivo— ya cubre el caso de un cliente que entregó dinero a
+// un técnico en campo y cuyo pago todavía no fue registrado por
+// administración: mientras se confirma/registra el cobro real,
+// administración puede crear un compromiso de pago sobre esa factura
+// (RPC ya productiva `finance_save_payment_promise`, mismo rol exigido
+// ADMIN/SUPERADMIN/FACTURACION, ya expuesta en Morosidad) para impedir que
+// cuente como "vencida verificada". No se creó custodia de efectivo,
+// rendición ni tabla nueva — se evaluó y se reutiliza el mecanismo
+// existente porque su semántica (protege una factura puntual, auditado,
+// mismos permisos) y sus permisos ya son compatibles. Los cortes reales
+// siguen bloqueados en código (`debtHoldService.ts`,
+// FINANCE_TECHNICAL_BLOCK) sin importar este mecanismo.
 export interface ActivePromise { invoice_id: string }
 /** Plan puro de lectura. Ningún adaptador de ejecución. */
 export function inspectDebtService(
