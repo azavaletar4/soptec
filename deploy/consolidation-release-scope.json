@@ -1,42 +1,15 @@
 {
   "version": 1,
-  "sourceCommit": "fbe4ca0cd3f2c870e81232dfc7df49a21ee481c2",
-  "backendSources": [
-    "server/src/services/debtHoldEligibility.ts",
-    "server/src/services/debtHoldService.ts"
-  ],
+  "sourceCommit": "cb9cdbf36138f3f792bce93405bcb374c3b9e053",
+  "backendSources": [],
   "frontendSources": [
     "src/components/facturacion/FinanceControl.vue",
     "src/components/facturacion/FinanceDebtList.vue",
-    "src/components/facturacion/FinanceDueInvoices.vue",
     "src/components/facturacion/FinanceOperations.vue",
     "src/components/facturacion/FinanceOverview.vue",
-    "src/components/facturacion/FinancePlot.vue",
-    "src/components/facturacion/FinanceReconciliation.vue",
-    "src/components/facturacion/FinanceWorkspace.vue",
-    "src/components/facturacion/PaymentReceipt.vue",
-    "src/components/facturacion/PonCollections.vue",
-    "src/components/facturacion/finance.css",
-    "src/components/facturacion/finance32-matrix.css",
-    "src/components/facturacion/finance32.css",
-    "src/lib/__tests__/financeChartLabels.test.ts",
-    "src/lib/__tests__/financeCycleAmount.test.ts",
-    "src/lib/__tests__/financeExperience.test.ts",
-    "src/lib/__tests__/financeExperience32.test.ts",
-    "src/lib/financeChartLabels.ts",
-    "src/lib/financeCycleAmount.ts",
-    "src/lib/financeExperience.ts",
-    "src/lib/financeNotice.ts",
-    "src/lib/financeOperationsData.ts"
+    "src/components/facturacion/FinanceWorkspace.vue"
   ],
   "frontendAssets": [
-    "assets/FacturacionView.js",
-    "assets/FacturacionView.css",
-    "assets/FinanceDueInvoices.js",
-    "assets/FinanceReconciliation.css",
-    "assets/FinanceReconciliation.js",
-    "assets/MixedPaymentReceipt.vue_vue_type_script_setup_true_lang.js",
-    "assets/finance.css",
-    "assets/index.js"
+    "assets/FacturacionView.js"
   ]
 }
