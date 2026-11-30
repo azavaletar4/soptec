@@ -180,14 +180,16 @@ puntual mientras confirma un cobro de campo real. Se documentó
 explícitamente esta reutilización (comentario en el código) en vez de
 construir custodia/rendición.
 
-**Hallazgo real al verificar en producción**: la migración de
-compromisos de pago (`20261202100000_finance_payment_promises_phase31b1.sql`)
-**todavía no está aplicada en producción** (confirmado:
-`finance_payment_promises` no existe ahí) — esta protección hoy solo
-opera en este laboratorio local. Sin riesgo activo de todas formas: los
-cortes reales siguen 100% bloqueados en código
+**Actualización 29/11/2026 (mismo día, autorizado expresamente por el
+propietario en el mismo turno):** la migración de compromisos de pago
+(`20261202100000_finance_payment_promises_phase31b1.sql`) **ya se aplicó
+en producción** (versión `20261130000023` en
+`supabase_migrations.schema_migrations`) — tabla `finance_payment_promises`
+y las 3 funciones confirmadas existentes, 0 filas (fresca, sin datos).
+Esta protección (bloque 3) ya opera en producción desde este momento. Sin
+riesgo nuevo: los cortes reales siguen 100% bloqueados en código
 (`server/src/services/debtHoldService.ts`, `FINANCE_TECHNICAL_BLOCK`),
-confirmado sin cambios en esta sesión.
+sin cambios.
 
 ## 5. Preparación para producción
 
@@ -220,9 +222,10 @@ reales:**
    intencional, no hay nada pendiente aquí; si no, revertir
    `finance_cash_settings.enabled` es la única acción necesaria (no
    ejecutada en esta sesión, solo lectura).
-3. **Aplicar la migración de compromisos de pago** (`phase31b1`) antes de
-   que la protección del bloque 3 (sección 4) sea operativa en
-   producción — hoy esa fase vive sólo en este repositorio.
+3. ~~Aplicar la migración de compromisos de pago (`phase31b1`)~~ —
+   **hecho, 29/11/2026, autorizado expresamente en el mismo turno**
+   (versión `20261130000023`). La protección del bloque 3 (sección 4) ya
+   es operativa en producción.
 4. **Migración 20261203090000 de esta fase**: no requiere despliegue
    urgente (producción ya tiene todo lo que recrea) — su valor es que
    un entorno nuevo (staging, recuperación ante desastre) ahora sí sería
@@ -327,10 +330,14 @@ Sin push, sin merge a main.
 
 - **IMPLEMENTADO**: 8+3+1+4 RPC, 1 columna, 4 tablas — código existe y
   pasa sus pruebas (sección 3).
-- **RESPALDADO EN GITHUB**: NO — solo 3 commits locales, sin push
-  (sección 7).
-- **DESPLEGADO**: no aplica — todo ya existe en producción salvo
-  `phase31b1` (compromisos), que sigue sin aplicar.
+- **RESPALDADO EN GITHUB**: SÍ — rama `feature/facturacion-fase31b-20261128`
+  publicada en `origin` (push normal, sin PR ni merge a main), commits
+  hasta `9b3d6ea` (sección 7).
+- **DESPLEGADO**: la migración de compromisos de pago (`phase31b1`) ya se
+  aplicó en producción el 29/11/2026, autorizada expresamente. El resto
+  (8+3+1+4 RPC, columna, 4 tablas de esta fase) ya existía en producción
+  desde antes — la migración `20261203090000` de este repositorio sigue
+  sin aplicarse ahí (no urgente, es no-op si se aplicara).
 - **PROBADO FUNCIONALMENTE**: SQL real contra Postgres en laboratorio
   aislado (sección 3); sin prueba en el navegador real contra datos
   reales (fuera de alcance: "acceso a producción exclusivamente de
