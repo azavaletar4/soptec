@@ -2,15 +2,15 @@ import {test} from 'node:test';import assert from 'node:assert/strict';import {c
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const as=(sql,n=1)=>`set role authenticated;set request.jwt.claim.sub='${id(n)}';${sql}`;
 
-// Fase 32C: valida en Postgres real (laboratorio aislado, datos sintéticos)
-// las 8 RPC financieras recuperadas de producción (hallazgo de Fase 32B)
-// más las 3 dependencias directas con el mismo patrón
-// (finance_record_payment_mixed, finance_generate_due_invoices_system,
-// finance_cycles_between) y finance_last_covered_period (dependencia
-// faltante descubierta en esta fase). Nunca se inventa comportamiento: el
-// texto de cada función es el capturado de Supabase de producción el
-// 2026-11-29 (ver supabase/migrations/20261203090000_finance_recovered_rpcs_phase32c.sql).
-test('Fase 32C: RPC financieras recuperadas de producción funcionan en laboratorio real',{timeout:120000},async t=>{
+// Fase 32C/33: valida en Postgres real (laboratorio aislado, datos
+// sintéticos) la CADENA REAL de migraciones financieras en su orden
+// histórico verdadero — incluye las 4 migraciones reales recuperadas en
+// Fase 33 (existían en la rama `feat/finanzas-fase2-20261124`, nunca
+// fusionada aquí: phase12/13.1/14/fase21) más la migración final de esta
+// fase (pago mixto + helper sin origen verificable). Nunca se inventa
+// comportamiento: todo el texto es el capturado/recuperado real, nunca
+// reescrito a mano para esta prueba.
+test('Fase 32C/33: cadena real de migraciones financieras aplica en orden y las RPC funcionan en laboratorio',{timeout:120000},async t=>{
  const lab=await createFinanceLab({phase4:true,phase5:true,database:'finance_recovered_rpcs_lab'});const q=lab.q;
  const sub=(name,fn)=>t.test(name,fn);
  try{
@@ -18,21 +18,20 @@ test('Fase 32C: RPC financieras recuperadas de producción funcionan en laborato
   // historial de migraciones (billing_day: Fase 2; is_courtesy: Fase 47) -
   // el fixture sintético del laboratorio no las trae, igual que ya hacían
   // financeReceiptBalance/finance31Promises para sus propias columnas.
+  // finance_billing_modality/day/grace_days SÍ los crea ahora la Fase 7C
+  // real (cargada abajo), no hace falta repetirlos aquí.
   q(`alter table service_contracts add column billing_day integer default 1;
-   alter table service_contracts add column is_courtesy boolean not null default false;
-   alter table service_contracts add column finance_billing_modality text check (finance_billing_modality in ('adelantado','cumplido'));
-   alter table service_contracts add column finance_billing_day integer check (finance_billing_day between 1 and 31);
-   alter table service_contracts add column finance_grace_days integer check (finance_grace_days >= 0);`);
-  // finance_next_cycle_date: definición exacta de Fase 7C (20261125090000),
-  // cherry-picked sin cargar ese archivo completo (arrastraría finance_pon_matrix/
-  // finance_history y columnas de fases 6/8/9/10 no necesarias para esta prueba).
-  q(`create or replace function public.finance_next_cycle_date(p_from date, p_billing_day integer) returns date
-   language sql immutable as $$
-    select least(
-      (date_trunc('month', p_from) + interval '1 month' * 1)::date + (p_billing_day - 1),
-      (date_trunc('month', p_from) + interval '2 month')::date - interval '1 day'
-    )::date
-   $$;`);
+   alter table service_contracts add column is_courtesy boolean not null default false;`);
+  // Cadena real en orden histórico verdadero (Fase 33): Fase 7C ya estaba
+  // en este repositorio; phase12/13.1/14/fase21 se recuperaron recién de
+  // la rama feat/finanzas-fase2-20261124 (nunca fusionada), verificadas
+  // idénticas al texto real de producción. Esta es la MISMA secuencia que
+  // correspondería aplicar en un entorno nuevo.
+  q(read('../../supabase/migrations/20261125090000_finance_billing_cycle_phase7c.sql'));
+  q(read('../../supabase/migrations/20261126140000_finance_opening_balance_phase12.sql'));
+  q(read('../../supabase/migrations/20261127090000_finance_opening_advance_periods_phase13_1.sql'));
+  q(read('../../supabase/migrations/20261127100000_finance_due_invoice_generation_phase14.sql'));
+  q(read('../../supabase/migrations/20261129090000_finance_fase21_mass_incorporation_guards.sql'));
   q(read('../../supabase/migrations/20261203090000_finance_recovered_rpcs_phase32c.sql'));
 
   q(`insert into profiles(id,role,active,full_name) values
