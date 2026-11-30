@@ -8,7 +8,7 @@ import DailyCollections from './DailyCollections.vue';
 import PonCollections from './PonCollections.vue';
 import FinanceOverview from './FinanceOverview.vue';
 import FinanceOperations from './FinanceOperations.vue';
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useInvoicesStore } from '@/stores/invoices';
 import { useAuthStore } from '@/stores/auth';
@@ -40,8 +40,8 @@ const displayState=(i:Invoice)=>invoicePresentation(i,limaDate()).label;
 const clientName=(i:Invoice)=>`${i.clients?.first_name??''} ${i.clients?.last_name??''}`;
 async function load(){loading.value=true;error.value='';try{await Promise.all([store.fetchInvoices({page:page.value,from:from.value,to:to.value,status:state.value||undefined,contractId:contractId.value||undefined,search:search.value,zone:zone.value}),loadSummary()]);}catch(e){error.value=e instanceof Error?e.message:'No se pudo cargar la información';}finally{loading.value=false;}}
 let summaryKey='',collectionKey:string|null=null;
-async function navigate(screen:number,target?:string){await selectTab(screen);if(screen===2){collectionsView.value=target==='reconciliation'&&canAdmin.value?'reconciliation':'pon';await import('vue').then(v=>v.nextTick());if(target==='conditions')ponCollections.value?.focusConditions();}}
-async function manageContract(id:string){await selectTab(2);collectionsView.value='pon';await import('vue').then(v=>v.nextTick());if(id)await ponCollections.value?.openContract(id);}
+async function navigate(screen:number,target?:string){await selectTab(screen);if(screen===2){collectionsView.value=target==='reconciliation'&&canAdmin.value?'reconciliation':'pon';await nextTick();if(target==='conditions')ponCollections.value?.focusConditions();}}
+async function manageContract(id:string){await selectTab(2);collectionsView.value='pon';await nextTick();if(id)await ponCollections.value?.openContract(id);}
 function invalidateSummary(){operationsRevision.value++;summary.value=null;summaryKey='';collectionKey=null;}
 async function loadSummary(){const key=JSON.stringify([from.value,to.value,zone.value]);if(key!==summaryKey||!summary.value){const {data,error:e}=await supabase.rpc('finance_dashboard',{p_from:from.value,p_to:to.value,p_zone:zone.value||null});if(e){summary.value=null;throw new Error('Información financiera no habilitada. La migración y conciliación siguen pendientes; no se muestran cifras de ejemplo.');}summary.value=data as Summary;summaryKey=key;}
  // Independiente del periodo elegido para el resto del resumen (es "ahora",
