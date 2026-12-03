@@ -234,6 +234,7 @@ async function createLab(){
    grant usage on all sequences in schema public to authenticated;
   `);
   q(read('../../supabase/migrations/20261203150000_finance_autoset_billing_on_install_completion.sql'));
+  q(read('../../supabase/migrations/20261203160000_finance_default_modality_adelantado_new_contracts.sql'));
   return {q,close};
  }catch(e){close();throw e}
 }
@@ -267,7 +268,7 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
     ('${id(30)}','${id(10)}','${id(20)}'),('${id(31)}','${id(11)}','${id(21)}'),
     ('${id(32)}','${id(12)}','${id(22)}'),('${id(33)}','${id(13)}','${id(23)}');`);
 
-  await sub('1) liquidar el alta = installations.status -> completed (evento real, no supuesto): al completarla se auto-rellenan SOLO los hechos objetivos',()=>{
+  await sub('1) liquidar el alta = installations.status -> completed (evento real, no supuesto): se auto-rellena TODO -- incluida la modalidad por defecto ya confirmada (Fase 35.1)',()=>{
    q(`update installations set status='completed' where id='${id(30)}'`);
    const row=JSON.parse(q(`select to_jsonb(c) from service_contracts c where id='${id(20)}'`));
    assert.equal(row.finance_billing_day,17,'reusa el dia de emision ya existente del contrato (legacy billing_day), no inventa uno');
@@ -276,38 +277,29 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
    assert.equal(row.finance_opening_anchor_date,today);
    assert.notEqual(row.finance_reconciled_at,null,'la guarda real finance_guard_fields permitio escribir reconciled_at (mismo dueno que finance_record_payment)');
    assert.equal(row.finance_start_date,today);
-   assert.equal(row.finance_billing_modality,null,'la modalidad NUNCA se asume: sigue pendiente a proposito');
-   assert.equal(row.finance_grace_days,null);
+   assert.equal(row.finance_billing_modality,'adelantado','decision explicita del propietario (03/12/2026): adelantado por defecto para clientes nuevos');
+   assert.equal(row.finance_grace_days,7);
   });
 
-  await sub('2) queda auditado como bootstrap automatico, distinto de una confirmacion humana, y el motivo explica que falta la modalidad',()=>{
+  await sub('2) queda auditado como bootstrap automatico, con la fuente explicita de la modalidad por defecto (no un supuesto silencioso)',()=>{
    const rows=JSON.parse(q(`select coalesce(jsonb_agg(to_jsonb(a)),'[]'::jsonb) from admin_audit_log a where entidad_id='${id(20)}' and accion='installation_billing_bootstrap'`));
    assert.equal(rows.length,1);
-   assert.match(rows[0].motivo,/modalidad comercial.*pendiente/i);
+   assert.match(rows[0].motivo,/modalidad adelantado.*por defecto.*decision explicita del propietario/i);
+   assert.equal(rows[0].nuevo.result.modalitySource,'default_confirmado_propietario_20261203');
   });
 
-  await sub('3) con la modalidad todavia sin confirmar: NO es elegible y NO genera factura sola (distingue configuracion automatica de generacion efectiva)',()=>{
-   const preview=JSON.parse(q(asAdmin(`select finance_due_invoice_preview(array['${id(20)}']::uuid[])`)));
-   const r=preview.rows.find(x=>x.contractId===id(20));
-   assert.equal(r.eligible,false);
-   assert.ok(r.warnings.includes('Sin condiciones comerciales confirmadas'));
-   assert.ok(!r.warnings.includes('Contrato no conciliado: debe abrirse primero (apertura financiera)'),'NO debe pedir conciliacion aparte: ya quedo conciliado al completar la instalacion');
-   const gen=JSON.parse(q(asAdmin(`select finance_generate_due_invoices(gen_random_uuid(),array['${id(20)}']::uuid[],'Intento antes de confirmar modalidad')`)));
-   assert.equal(gen.created.length,0);
-   assert.equal(gen.skipped[0].reason,'no_elegible');
-   const count=q(`select count(*)::int from invoices where contract_id='${id(20)}'`);
-   assert.equal(count,'0');
-  });
-
-  await sub('4) el administrador confirma la modalidad a mano (camino existente, sin cambios) -- recien ahi el contrato queda elegible, todavia sin facturar (ancla=hoy, nada vencido aun)',()=>{
-   q(asAdmin(`select finance_set_billing_terms(gen_random_uuid(),'${id(20)}'::uuid,'adelantado',17,7,'Confirmado por el propietario: adelantado, 7 dias de gracia')`));
+  await sub('3) ya elegible de inmediato (sin paso manual) pero SIN facturar todavia -- distingue configuracion automatica de generacion efectiva: ancla=hoy, nada vencido aun',()=>{
    const preview=JSON.parse(q(asAdmin(`select finance_due_invoice_preview(array['${id(20)}']::uuid[])`)));
    const r=preview.rows.find(x=>x.contractId===id(20));
    assert.equal(r.eligible,true);
    assert.equal(r.periods.length,0,'el ancla es hoy: ningun periodo vencido todavia, no debe aparecer nada por facturar');
+   const gen=JSON.parse(q(asAdmin(`select finance_generate_due_invoices(gen_random_uuid(),array['${id(20)}']::uuid[],'Intento el mismo dia de la instalacion')`)));
+   assert.equal(gen.created.length,0,'estar configurado no genera una factura sola: todavia no hay ningun periodo vencido');
+   const count=q(`select count(*)::int from invoices where contract_id='${id(20)}'`);
+   assert.equal(count,'0');
   });
 
-  await sub('5) un mes despues (simulado): aparece exactamente 1 periodo vencido, con importe/vencimiento correctos segun la modalidad',()=>{
+  await sub('4) un mes despues (simulado): aparece exactamente 1 periodo vencido, con importe/vencimiento correctos segun la modalidad',()=>{
    // Dia de cobro = dia de hoy y ancla = hace exactamente 1 mes, para que el
    // proximo ciclo caiga EXACTO en "hoy" sin importar que dia del mes sea
    // cuando corra esta prueba (nunca asumir que hoy es >= dia 17).
@@ -324,7 +316,7 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
   });
 
   let firstInvoiceId;
-  await sub('6) el administrador genera la primera factura real desde "Proximas mensualidades" (mecanismo YA existente, sin modulo nuevo)',()=>{
+  await sub('5) el administrador genera la primera factura real desde "Proximas mensualidades" (mecanismo YA existente, sin modulo nuevo)',()=>{
    const gen=JSON.parse(q(asAdmin(`select finance_generate_due_invoices(gen_random_uuid(),array['${id(20)}']::uuid[],'Primera factura de la Alta, generacion manual admin')`)));
    assert.equal(gen.created.length,1);
    firstInvoiceId=gen.created[0].invoiceId;
@@ -334,21 +326,21 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
    assert.equal(inv.finance_origin,'operational');
   });
 
-  await sub('7) idempotencia: reintentar la generacion (otro operation_id, como un reintento real tras un corte) NO duplica la factura',()=>{
+  await sub('6) idempotencia: reintentar la generacion (otro operation_id, como un reintento real tras un corte) NO duplica la factura',()=>{
    const gen=JSON.parse(q(asAdmin(`select finance_generate_due_invoices(gen_random_uuid(),array['${id(20)}']::uuid[],'Reintento tras corte de red')`)));
    assert.equal(gen.created.length,0,'la clave natural (contrato,periodo) ya existe: no crea una segunda');
    const count=q(`select count(*)::int from invoices where contract_id='${id(20)}'`);
    assert.equal(count,'1');
   });
 
-  await sub('8) coincidir con el equivalente del scheduler (finance_generate_due_invoices_system) tampoco duplica -- sin tocar la lista/alcance real del scheduler, solo se prueba que comparte la misma clave natural',()=>{
+  await sub('7) coincidir con el equivalente del scheduler (finance_generate_due_invoices_system) tampoco duplica -- sin tocar la lista/alcance real del scheduler, solo se prueba que comparte la misma clave natural',()=>{
    const gen=JSON.parse(q(`select finance_generate_due_invoices_system('${id(1)}'::uuid,gen_random_uuid(),array['${id(20)}']::uuid[],'Simulacion del scheduler coincidiendo con el mismo periodo')`));
    assert.equal(gen.created.length,0);
    const count=q(`select count(*)::int from invoices where contract_id='${id(20)}'`);
    assert.equal(count,'1');
   });
 
-  await sub('9) reintentar el cierre de la instalacion (reintento de red/offline-queue) no vuelve a disparar el bootstrap ni toca lo ya confirmado',()=>{
+  await sub('8) reintentar el cierre de la instalacion (reintento de red/offline-queue) no vuelve a disparar el bootstrap ni toca lo ya confirmado',()=>{
    q(`update installations set points=1 where id='${id(30)}'`); // sigue 'completed', ninguna transicion real
    const row=JSON.parse(q(`select to_jsonb(c) from service_contracts c where id='${id(20)}'`));
    assert.equal(row.finance_billing_modality,'adelantado');
@@ -356,16 +348,17 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
    assert.equal(rows,'1','sigue habiendo exactamente 1 bootstrap automatico, no se repite');
   });
 
-  await sub('10) contrato parcialmente configurado (dia ya puesto a mano): se conserva, nunca se pisa con el legacy',()=>{
+  await sub('9) contrato parcialmente configurado (dia ya puesto a mano, modalidad vacia): el dia se conserva tal cual, la modalidad SI se completa (estaba vacia, es el campo que el default cubre)',()=>{
    q(`update installations set status='completed' where id='${id(31)}'`);
    const row=JSON.parse(q(`select to_jsonb(c) from service_contracts c where id='${id(21)}'`));
    assert.equal(row.finance_billing_day,9,'el dia ya puesto a mano se conserva, no se reemplaza por el legacy (que es 1 por defecto)');
    assert.notEqual(row.finance_opening_anchor_date,null,'el ancla si estaba vacia, se completa igual');
    assert.notEqual(row.finance_reconciled_at,null);
-   assert.equal(row.finance_billing_modality,null);
+   assert.equal(row.finance_billing_modality,'adelantado','la modalidad SI estaba vacia en este contrato: le aplica el default confirmado, sin tocar el dia ya puesto a mano');
+   assert.equal(row.finance_grace_days,7);
   });
 
-  await sub('11) cortesia: completar su instalacion nunca le aplica nada financiero',()=>{
+  await sub('10) cortesia: completar su instalacion nunca le aplica nada financiero',()=>{
    q(`update installations set status='completed' where id='${id(32)}'`);
    const row=JSON.parse(q(`select to_jsonb(c) from service_contracts c where id='${id(22)}'`));
    assert.equal(row.is_courtesy,true);
@@ -376,7 +369,7 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
    assert.equal(rows,'0');
   });
 
-  await sub('12) contrato YA con condiciones completas en modalidad cumplido: completar la instalacion no toca absolutamente nada',()=>{
+  await sub('11) contrato YA con condiciones completas en modalidad cumplido: completar la instalacion no toca absolutamente nada',()=>{
    q(`update installations set status='completed' where id='${id(33)}'`);
    const row=JSON.parse(q(`select to_jsonb(c) from service_contracts c where id='${id(23)}'`));
    assert.equal(row.finance_billing_modality,'cumplido');
@@ -388,7 +381,7 @@ test('Fase 35 (candidato): recorrido completo Alta -> primera factura, sin tocar
    assert.equal(rows,'0','nada que auditar: ningun campo estaba vacio');
   });
 
-  await sub('13) fecha de fin de mes en America/Lima: el motor de ciclos (sin tocar) clampa correctamente un ancla del 31 de enero',()=>{
+  await sub('12) fecha de fin de mes en America/Lima: el motor de ciclos (sin tocar) clampa correctamente un ancla del 31 de enero',()=>{
    const next=q(`select finance_next_cycle_date('2026-01-31'::date,31)::text`);
    assert.equal(next,'2026-02-28','2026 no es bisiesto: el 31 de enero + 1 ciclo cae en el ultimo dia real de febrero, nunca un 31 de febrero inexistente');
   });
