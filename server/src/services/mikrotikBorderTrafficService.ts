@@ -38,7 +38,9 @@ export interface BorderDeviceRow {
 // ciclo solo para leer la config de los routers de borde — ~17.900
 // solicitudes/dia confirmadas via logs de la API, la mayor fuente individual
 // de ingesta de logs del proyecto, pese a que esta config casi nunca cambia.
-// Cache simple con TTL (por defecto igual al ciclo de persistencia, 60s)
+// Cache simple con TTL (por defecto 60s, independiente del ciclo de
+// persistencia -- ver mikrotikBorderTrafficScheduler.ts, cambiado a 10 min
+// el 04/12/2026 por decision explicita del propietario)
 // MAS invalidacion explicita desde el CRUD de administracion
 // (server/src/routes/mikrotik.ts, ver invalidateConfiguredBorderDevicesCache
 // en el POST/PUT/DELETE de '/mikrotik/:id') — un alta, edicion o baja real
@@ -198,7 +200,7 @@ export function updateLiveSnapshotFromReading(device: BorderDeviceRow, reading: 
   });
 }
 
-// ---- Persistencia + alertas (cada ciclo largo, ej. 60s) ----
+// ---- Persistencia + alertas (cada ciclo largo, configurable, por defecto 10 min) ----
 
 interface CounterStateRow {
   device_id: string;
