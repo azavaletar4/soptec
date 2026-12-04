@@ -164,7 +164,14 @@ def validate_vite_manifest(files, pinned_paths):
     assert roots == {p for p in html_refs if p.endswith('.js')}, 'VITE_ENTRY_HTML_MISMATCH'
     assert {p for p in html_refs if p.endswith('.css')} <= {p for e in manifest.values() if e.get('isEntry') for p in e.get('css', [])}, 'VITE_ENTRY_CSS_MISMATCH'
     def resolved_imports(p, pattern):
-        return {asset(posixpath.normpath(posixpath.join(posixpath.dirname(p), m[1]))) for m in pattern.findall(files[p].decode())}
+        # Vite solo emite imports reales hacia chunks .js que de verdad existen
+        # en este build (igual que reachable() ya asume). Una coincidencia de
+        # texto que no resuelve a un archivo real -- p.ej. un mensaje de aviso
+        # de una libreria citando "import('./Archivo.vue')" como ejemplo -- no
+        # es una importacion ejecutable; se descarta en vez de exigir que
+        # exista, sin dejar de validar cada import que si resuelve a un chunk.
+        candidates = (posixpath.normpath(posixpath.join(posixpath.dirname(p), m[1])) for m in pattern.findall(files[p].decode()))
+        return {asset(c) for c in candidates if c.endswith('.js') and c in files}
     normalized = {}
     def identity(p):
         return p if p in pinned_paths else stripname(p)
