@@ -194,6 +194,8 @@ export interface ServiceContract {
   xui_line_id: number | null;
   xui_username: string | null;
   debt_hold_status: DebtHoldStatus;
+  /** Fase 35.2 — interruptor POR CONTRATO (nunca por cliente) para el corte automático por deuda. Apagado por defecto; la ejecución real sigue bloqueada (FINANCE_TECHNICAL_BLOCK) hasta que se decida destrabarla aparte. */
+  debt_hold_auto_enabled: boolean;
   debt_hold_flagged_at: string | null;
   debt_hold_applied_at: string | null;
   debt_hold_invoice_id: string | null;

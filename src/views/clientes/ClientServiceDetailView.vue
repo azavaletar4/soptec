@@ -107,6 +107,10 @@ function assertInventoryAdmin() {
 }
 const canRegisterAdvancePayment = computed(() => ['SUPERADMIN', 'ADMIN', 'FACTURACION'].includes(auth.role ?? ''));
 const canApplyAveria = computed(() => auth.role === 'SUPERADMIN' || auth.role === 'ADMIN');
+// Fase 35.2: el interruptor de corte automatico por deuda es por CONTRATO
+// (nunca por cliente) y solo lo activa/desactiva ADMIN/SUPERADMIN -- mismo
+// criterio que el resto de condiciones comerciales sensibles de esta ficha.
+const canToggleDebtHoldAuto = computed(() => auth.role === 'SUPERADMIN' || auth.role === 'ADMIN');
 const canCreateTickets = computed(() => auth.role === 'SUPERADMIN' || auth.role === 'ADMIN');
 const canChangeOntPlan = computed(() => ['SUPERADMIN', 'ADMIN', 'TECNICO_RED'].includes(auth.role ?? ''));
 
@@ -209,6 +213,7 @@ const contractForm = ref({
   priority: 'medium' as ContractPriority,
   is_courtesy: false,
   courtesy_reason: '',
+  debt_hold_auto_enabled: false,
   mikrotik_device_id: '',
   pppoe_username: '',
   mikrotik_profile: '',
@@ -277,6 +282,7 @@ function fillFormFromContract(c: ServiceContract) {
     priority: c.priority ?? 'medium',
     is_courtesy: c.is_courtesy ?? false,
     courtesy_reason: c.courtesy_reason ?? '',
+    debt_hold_auto_enabled: c.debt_hold_auto_enabled ?? false,
     mikrotik_device_id: c.mikrotik_device_id ?? '',
     pppoe_username: c.pppoe_username ?? '',
     mikrotik_profile: c.mikrotik_profile ?? '',
@@ -599,6 +605,7 @@ async function handleSaveContract() {
     priority: contractForm.value.priority,
     is_courtesy: contractForm.value.is_courtesy,
     courtesy_reason: contractForm.value.is_courtesy ? contractForm.value.courtesy_reason.trim() || null : null,
+    debt_hold_auto_enabled: canToggleDebtHoldAuto.value ? contractForm.value.debt_hold_auto_enabled : contract.value.debt_hold_auto_enabled,
     mikrotik_device_id: contractForm.value.mikrotik_device_id || null,
     pppoe_username: contractForm.value.pppoe_username || null,
     mikrotik_profile: contractForm.value.mikrotik_profile || null,
@@ -1789,6 +1796,24 @@ onMounted(async () => {
             <label class="block text-xs text-slate-600 mb-1">Motivo</label>
             <input v-model="contractForm.courtesy_reason" placeholder="Ej. módem de oficina" class="field-input" />
           </div>
+        </div>
+
+        <div v-if="!contractForm.is_courtesy" class="rounded-lg border border-slate-200 px-3 py-2 mt-3">
+          <label class="flex items-center gap-2 text-sm" :class="{ 'opacity-60': !canToggleDebtHoldAuto }">
+            <input
+              v-model="contractForm.debt_hold_auto_enabled"
+              type="checkbox"
+              class="h-4 w-4"
+              :disabled="!canToggleDebtHoldAuto"
+            />
+            Corte automático por deuda (este contrato)
+          </label>
+          <p class="text-xs text-slate-500 mt-1">
+            Solo afecta a este contrato, nunca a otros servicios del mismo cliente. Por ahora este interruptor
+            <strong>no corta el servicio de nadie</strong> — la ejecución real sigue bloqueada mientras dure la
+            conciliación del backlog de Excel; queda guardado, listo para cuando se habilite.
+          </p>
+          <p v-if="!canToggleDebtHoldAuto" class="text-xs text-slate-400 mt-1">Solo ADMIN/SUPERADMIN puede activarlo.</p>
         </div>
       </div>
       </ClientSectionCard>
