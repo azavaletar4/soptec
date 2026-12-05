@@ -1,59 +1,53 @@
 import { supabaseAdmin } from '../lib/supabaseAdmin';
-import { runTelnetCommands } from '../telnet/client';
-import { changeOntProfileCommands, type ZteInterfaceRef } from '../ssh/zteCommands';
-import { telnetTargetFor, type OltDeviceRow } from '../lib/oltDevice';
-import { withOltLock, type OltLockPriority } from './oltTelnetLock';
+import { mikrotikRequest, type MikrotikTarget } from '../mikrotik/client';
+import { isPppoeAdminRole } from '../mikrotik/deviceRole';
 import { inspectDebtService } from './debtHoldEligibility';
 import { limaDate } from '../../../src/lib/financeMoney';
 
 // Corte y reactivacion por deuda — Fase 25 original, reconstruida en Fase 39
-// SOLO en la OLT (decision expresa del propietario, 05/12/2026: "igual que
-// SmartOLT", que nunca tocaba MikroTik). La version original (commit
-// efc1de0, antes de bloquearse por la fase de conciliacion) si tocaba
-// MikroTik ademas de la OLT porque el plan "CORTE POR DEUDA" ya traia un
-// mikrotik_profile configurado — se decidio explicitamente no usarlo.
-//
-// Diseno: service_contracts.plan_id (el plan CONTRATADO) nunca se toca
-// durante el corte — solo se cambia lo que esta REALMENTE aplicado en la
-// OLT (olt_onts.tcont_profile/traffic_profile/plan_id) al plan marcado
-// como "corte por deuda" (plans.is_debt_suspension_plan). Reactivar es
-// volver a aplicar los perfiles OLT del plan contratado original.
-//
-// CORREGIDO respecto al original: la ONT a cortar se busca por
-// CONTRACT_ID exacto (olt_onts.contract_id, con indice unico desde fase 37
-// "servicios independientes" — no existia cuando se escribio el original),
-// nunca por client_id — un cliente con 2 contratos ya no arriesga que se
-// corten ambos aunque solo uno este en mora. Si no hay exactamente una ONT
-// vinculada a ESE contrato, se trata como FALLA (antes el original decia
-// "ok" en silencio si no encontraba ONT — ahora nunca se declara un corte
-// exitoso si en realidad no se tocó nada).
-//
-// ADVERTENCIA REAL PENDIENTE (ver server/src/ssh/zteCommands.ts,
-// changeOntProfileCommands): la secuencia de comandos para reconfigurar el
-// perfil de una ONU YA ACTIVA (distinto de darla de alta por primera vez)
-// NUNCA se probó contra el equipo real. Antes de confiar en esto para un
-// cliente real, probarlo manualmente (vía la API, no hay botón en el panel
-// todavía) sobre una ONT de prueba de bajo riesgo — nunca en masa primero.
-export const FINANCE_TECHNICAL_BLOCK = 'Suspensiones y reactivaciones no habilitadas: fase de conciliación. No se contactó ningún equipo.';
+// SOLO vía PPPoE en MikroTik (decision expresa del propietario, 05/12/2026,
+// tras probar en vivo sobre un equipo de prueba, "oficina ofi"):
+// 1) Deshabilitar el secreto PPPoE SÍ corta internet de verdad (confirmado
+//    real), pero el router del cliente reintenta solo cada ~30s para
+//    siempre mientras dure el corte, llenando el log de MikroTik de
+//    "authentication failed" — con pocos contratos no se nota, pero con
+//    muchos suspendidos a la vez tapa los logs que sí importan (hallazgo
+//    real del propietario, confirmado con el log en vivo del router).
+// 2) Cambiar el PERFIL del secreto a uno de "morosos" ya existente en el
+//    router (Profile_Morosos: remote-address=Pool_Morosos,
+//    address-list=List_Morosos, con una regla de firewall real que ya
+//    bloquea esa lista) SÍ corta internet real Y la autenticación PPPoE
+//    sigue funcionando normalmente — cero "authentication failed", cero
+//    reintentos, log limpio. Confirmado real sobre el mismo equipo de
+//    prueba. Es ademas el patron estandar de la industria para evitar este
+//    problema a escala.
+// La OLT se descartó por completo: el comando para cambiar el perfil de
+// una ONU ya activa SÍ se validó (changeOntProfileCommands), pero el
+// comando para apagarla via admin-state (lo que el propietario realmente
+// quería al principio) lo rechazó el equipo real dos veces con sintaxis
+// distinta — se abandonó esa vía a favor de este mecanismo, ya probado y
+// mucho mas simple/estandar (PPPoE/MikroTik, sin tocar la OLT).
 export interface StepResult { ok: boolean; error?: string }
-export interface ApplyResult { ok: boolean; olt: StepResult }
+export interface ApplyResult { ok: boolean; mikrotik: StepResult }
 
-export interface DebtSuspensionPlan {
-  id: string;
-  name: string;
-  olt_tcont_profile: string | null;
-  olt_traffic_profile: string | null;
+interface MikrotikDeviceRow {
+  id: string; name: string; host: string; port: number; use_tls: boolean; username: string; password: string; device_role: string;
 }
+function targetFor(device: MikrotikDeviceRow): MikrotikTarget {
+  return { host: device.host, port: device.port, useTls: device.use_tls, username: device.username, password: device.password };
+}
+
+export interface DebtSuspensionPlan { id: string; name: string; mikrotik_profile: string | null }
 
 async function getDebtSuspensionPlan(): Promise<DebtSuspensionPlan> {
   const { data, error } = await supabaseAdmin
     .from('plans')
-    .select('id, name, olt_tcont_profile, olt_traffic_profile')
+    .select('id, name, mikrotik_profile')
     .eq('is_debt_suspension_plan', true)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error('No hay ningún plan marcado como "corte por deuda" (ver sección Planes)');
-  if (!data.olt_tcont_profile || !data.olt_traffic_profile) throw new Error(`El plan "${data.name}" no tiene perfiles OLT (tcont/traffic) configurados`);
+  if (!data.mikrotik_profile) throw new Error(`El plan "${data.name}" no tiene un perfil de MikroTik configurado`);
   return data;
 }
 
@@ -61,42 +55,32 @@ async function logEvent(contractId: string, eventType: 'flagged' | 'applied' | '
   await supabaseAdmin.from('debt_hold_events').insert({ contract_id: contractId, event_type: eventType, invoice_id: invoiceId ?? null, detail });
 }
 
-/** Unidad testable (sin Supabase adentro): aplica el cambio de perfil en la OLT real para UNA interfaz ya identificada. Reusa el mismo mutex que el resto de escrituras OLT (nunca Telnet concurrente contra el mismo equipo). */
-export async function changeOntProfileOnDevice(
-  device: { id: string; host: string; telnet_port: number; username: string; password: string },
-  ref: ZteInterfaceRef,
-  ontId: number,
-  tcontProfile: string,
-  trafficProfile: string,
-  priority: OltLockPriority = 'interactive',
-  timeoutMs?: number,
-): Promise<StepResult> {
+/**
+ * Cambia el perfil del secreto PPPoE de este contrato y fuerza la
+ * reconexión (RouterOS no renegocia una sesión ya conectada) para que el
+ * perfil nuevo aplique de inmediato — mismo mecanismo ya usado y probado
+ * real para el perfil de "morosos" y para restaurar el original.
+ */
+async function applyPppoeProfile(contractId: string, profile: string): Promise<StepResult> {
+  const { data: contract, error } = await supabaseAdmin.from('service_contracts').select('id, mikrotik_device_id, pppoe_username').eq('id', contractId).single();
+  if (error || !contract) return { ok: false, error: 'Contrato no encontrado' };
+  if (!contract.mikrotik_device_id || !contract.pppoe_username) return { ok: false, error: 'Este contrato no tiene usuario PPPoE identificado — no se puede operar sin equipo identificado.' };
+  const { data: device, error: devErr } = await supabaseAdmin.from('mikrotik_devices').select('id, name, host, port, use_tls, username, password, device_role').eq('id', contract.mikrotik_device_id).single();
+  if (devErr || !device) return { ok: false, error: devErr?.message ?? 'Router no encontrado' };
+  if (!isPppoeAdminRole((device as MikrotikDeviceRow).device_role)) return { ok: false, error: `"${device.name}" está clasificado como router de borde — no administra PPPoE de clientes` };
+  const target = targetFor(device as MikrotikDeviceRow);
   try {
-    await withOltLock(device.id, () => runTelnetCommands(telnetTargetFor(device as OltDeviceRow), changeOntProfileCommands(ref, ontId, tcontProfile, trafficProfile), { timeoutMs }), { priority });
-    return { ok: true };
+    const secrets = await mikrotikRequest<Array<{ '.id': string; name: string }>>(target, '/ppp/secret');
+    const secret = secrets.find((s) => s.name === contract.pppoe_username);
+    if (!secret) return { ok: false, error: `Secreto PPPoE "${contract.pppoe_username}" no encontrado en el router` };
+    await mikrotikRequest(target, `/ppp/secret/${secret['.id']}`, { method: 'PATCH', body: { profile } });
+
+    const active = await mikrotikRequest<Array<{ '.id': string; name: string }>>(target, '/ppp/active');
+    const session = active.find((a) => a.name === contract.pppoe_username);
+    if (session) await mikrotikRequest(target, `/ppp/active/${session['.id']}`, { method: 'DELETE' });
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Error al cambiar el plan en la OLT' };
+    return { ok: false, error: e instanceof Error ? e.message : 'Error al aplicar el perfil en MikroTik' };
   }
-}
-
-async function findContractOnt(contractId: string) {
-  const { data, error } = await supabaseAdmin.from('olt_onts').select('id, olt_device_id, frame, slot, port, ont_id').eq('contract_id', contractId).is('retired_at', null);
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
-
-/** Nunca declara éxito si en realidad no se tocó ninguna ONT (a diferencia del diseño original). */
-async function applyOltPlanToContract(contractId: string, tcontProfile: string, trafficProfile: string, planId: string | null): Promise<StepResult> {
-  const onts = await findContractOnt(contractId);
-  if (onts.length !== 1) return { ok: false, error: onts.length === 0 ? 'Este contrato no tiene ninguna ONT vinculada — no se puede operar sin equipo identificado.' : 'Este contrato tiene más de una ONT vinculada (ambiguo) — requiere revisión manual.' };
-  const ont = onts[0]!;
-  const { data: device, error: devErr } = await supabaseAdmin.from('olt_devices').select('id, host, telnet_port, username, password').eq('id', ont.olt_device_id).single();
-  if (devErr || !device) return { ok: false, error: devErr?.message ?? 'OLT no encontrada' };
-  const ref: ZteInterfaceRef = { shelf: ont.frame, slot: ont.slot, port: ont.port };
-  const result = await changeOntProfileOnDevice(device, ref, ont.ont_id, tcontProfile, trafficProfile);
-  if (!result.ok) return result;
-  const { error: updErr } = await supabaseAdmin.from('olt_onts').update({ tcont_profile: tcontProfile, traffic_profile: trafficProfile, plan_id: planId }).eq('id', ont.id);
-  if (updErr) return { ok: false, error: updErr.message };
   return { ok: true };
 }
 
@@ -118,9 +102,9 @@ export async function previewDebtService(contractId: string) {
   return result;
 }
 
-/** Aplica el corte real: cambia el plan en la OLT (solo OLT — decisión expresa, nunca MikroTik) al de "corte por deuda". Revalida elegibilidad en vivo justo antes de escribir. */
+/** Aplica el corte real: cambia el perfil PPPoE en MikroTik al de "morosos" (nunca toca la OLT). Revalida elegibilidad en vivo justo antes de escribir. */
 export async function applyDebtHold(contractId: string): Promise<ApplyResult> {
-  const { data: contract, error } = await supabaseAdmin.from('service_contracts').select('id, debt_hold_status').eq('id', contractId).single();
+  const { data: contract, error } = await supabaseAdmin.from('service_contracts').select('id, debt_hold_status, mikrotik_profile').eq('id', contractId).single();
   if (error || !contract) throw new Error('Contrato no encontrado');
   if (contract.debt_hold_status === 'suspended') throw new Error('Este contrato ya tiene el corte aplicado');
 
@@ -128,37 +112,40 @@ export async function applyDebtHold(contractId: string): Promise<ApplyResult> {
   if (!check.hasVerifiedOverdue) throw new Error(`Este contrato no es elegible para corte en este momento${check.reasons.length ? ': ' + check.reasons.join('; ') : ''}`);
 
   const debtPlan = await getDebtSuspensionPlan();
-  const olt = await applyOltPlanToContract(contractId, debtPlan.olt_tcont_profile!, debtPlan.olt_traffic_profile!, debtPlan.id);
+  const mikrotik = await applyPppoeProfile(contractId, debtPlan.mikrotik_profile!);
 
-  if (olt.ok) {
-    await supabaseAdmin.from('service_contracts').update({ debt_hold_status: 'suspended', debt_hold_applied_at: new Date().toISOString() }).eq('id', contractId);
-    await logEvent(contractId, 'applied', `Plan de corte aplicado: ${debtPlan.name}`);
+  if (mikrotik.ok) {
+    await supabaseAdmin.from('service_contracts').update({
+      debt_hold_status: 'suspended', debt_hold_applied_at: new Date().toISOString(),
+      mikrotik_profile_before_hold: contract.mikrotik_profile, mikrotik_profile: debtPlan.mikrotik_profile,
+    }).eq('id', contractId);
+    await logEvent(contractId, 'applied', `Perfil de corte aplicado: ${debtPlan.name}`);
   } else {
     // Queda en 'pending' (nunca pasa a 'suspended' sin aplicarse de verdad); el error queda auditado para reintentar.
-    await logEvent(contractId, 'error', olt.error ?? 'Error desconocido al aplicar el corte');
+    await logEvent(contractId, 'error', mikrotik.error ?? 'Error desconocido al aplicar el corte');
   }
-  return { ok: olt.ok, olt };
+  return { ok: mikrotik.ok, mikrotik };
 }
 
-/** Restaura el plan contratado original en la OLT. */
+/** Restaura el perfil PPPoE contratado original en MikroTik. */
 export async function reactivateContract(contractId: string): Promise<ApplyResult> {
-  const { data: contract, error } = await supabaseAdmin.from('service_contracts')
-    .select('id, plan_id, debt_hold_status, plans(olt_tcont_profile, olt_traffic_profile, name)').eq('id', contractId).single();
+  const { data: contract, error } = await supabaseAdmin.from('service_contracts').select('id, debt_hold_status, mikrotik_profile_before_hold').eq('id', contractId).single();
   if (error || !contract) throw new Error('Contrato no encontrado');
   if (contract.debt_hold_status !== 'suspended') throw new Error('Este contrato no está en corte por deuda');
+  if (!contract.mikrotik_profile_before_hold) throw new Error('No se registró el perfil original antes del corte — no se puede restaurar automáticamente');
 
-  const plan = contract.plans as unknown as { olt_tcont_profile: string | null; olt_traffic_profile: string | null; name: string } | null;
-  if (!plan?.olt_tcont_profile || !plan?.olt_traffic_profile) throw new Error('El plan contratado de este cliente no tiene perfiles OLT configurados — no se puede restaurar automáticamente');
+  const mikrotik = await applyPppoeProfile(contractId, contract.mikrotik_profile_before_hold);
 
-  const olt = await applyOltPlanToContract(contractId, plan.olt_tcont_profile, plan.olt_traffic_profile, contract.plan_id);
-
-  if (olt.ok) {
-    await supabaseAdmin.from('service_contracts').update({ debt_hold_status: 'none', debt_hold_flagged_at: null, debt_hold_applied_at: null, debt_hold_invoice_id: null }).eq('id', contractId);
-    await logEvent(contractId, 'reactivated', `Plan restaurado: ${plan.name}`);
+  if (mikrotik.ok) {
+    await supabaseAdmin.from('service_contracts').update({
+      debt_hold_status: 'none', debt_hold_flagged_at: null, debt_hold_applied_at: null, debt_hold_invoice_id: null,
+      mikrotik_profile: contract.mikrotik_profile_before_hold, mikrotik_profile_before_hold: null,
+    }).eq('id', contractId);
+    await logEvent(contractId, 'reactivated', 'Perfil original restaurado');
   } else {
-    await logEvent(contractId, 'error', olt.error ?? 'Error desconocido al reactivar');
+    await logEvent(contractId, 'error', mikrotik.error ?? 'Error desconocido al reactivar');
   }
-  return { ok: olt.ok, olt };
+  return { ok: mikrotik.ok, mikrotik };
 }
 
 export interface FlagResult { scanned: number; flagged: number; errors: number }

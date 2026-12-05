@@ -320,18 +320,25 @@ export function changeOntProfileCommands(
 }
 
 /**
- * Enciende/apaga la ONU por completo (equivalente real a "Disable ONU" de
- * SmartOLT — a diferencia de changeOntProfileCommands, que solo limita el
- * ancho de banda, esto corta la señal: la ONU deja de tener sesión PPPoE
- * posible, "activo" desaparece de MikroTik de inmediato).
+ * Intenta encender/apagar la ONU por completo (equivalente a "Disable ONU"
+ * de SmartOLT). SIGUE SIN VALIDARSE contra el equipo real — NO USAR sin
+ * antes confirmar la sintaxis correcta.
  *
- * CORREGIDO 05/12/2026: la primera version ponia "onu <id> admin-state X"
- * dentro de la interfaz del PUERTO PON (interface gpon-olt_S/L/P) — la OLT
- * real la rechazo ("Invalid command keyword" en el verbo "onu"). El comando
- * correcto entra primero a la interfaz PROPIA de esa ONU
- * (interface gpon-onu_S/L/P:ID, mismo patron ya validado por
- * changeOntProfileCommands) y ahi aplica "admin-state" sin repetir el id.
- * VALIDADO contra el equipo real (ONT de prueba "oficina ofi", 1/2/2:21).
+ * Historial real de intentos (05/12/2026, ONT de prueba "oficina ofi",
+ * 1/2/2:21, ambos RECHAZADOS por la OLT real):
+ *  1. "onu <id> admin-state X" dentro de interface gpon-olt_S/L/P (puerto
+ *     PON) → rechazado: "Invalid command keyword" en el verbo "onu".
+ *  2. "admin-state X" dentro de interface gpon-onu_S/L/P:ID (la propia ONU,
+ *     mismo patron que SÍ funciona en changeOntProfileCommands) → TAMBIÉN
+ *     rechazado: "Invalid command" en el verbo "admin-state".
+ * Búsqueda pública (foros/manuales ZTE C300) no dio una tercera sintaxis
+ * confiable (candidatos sin confirmar: "disable"/"enable" a secas,
+ * "shutdown"/"no shutdown", "action active"/"action inactive").
+ * El propietario decidió abandonar esta vía: el corte por deuda real se
+ * implementó en su lugar vía PPPoE/MikroTik (ver debtHoldService.ts,
+ * Fase 39) — esta función queda sin usar, conservada solo por si en el
+ * futuro se confirma la sintaxis real (p.ej. pidiendo "?" al equipo desde
+ * una sesión manual) y se decide retomar el corte a nivel OLT.
  */
 export function setAdminStateCommands(ref: ZteInterfaceRef, onuId: number, enable: boolean): string[] {
   const safeOnuId = sanitizeInt(onuId, 'onuId', { min: 0, max: 127 });
