@@ -42,7 +42,7 @@ const sortedRows=computed(()=>{
  if(!quickFilter.value)return rows;
  if(quickFilter.value==='cortesia')return rows.filter(r=>r.is_courtesy);
  if(quickFilter.value==='suspendido')return rows.filter(r=>r.debt_hold_status==='suspended');
- if(quickFilter.value==='sin_configurar')return rows.filter(r=>r.status!=='cancelled'&&!r.is_courtesy&&!r.billing_modality);
+ if(quickFilter.value==='sin_configurar')return rows.filter(r=>r.status!=='cancelled'&&r.collection?.bucket==='sin_configurar');
  return rows.filter(r=>r.months.some(m=>m.unreconciled));
 });
 const visibleRows=computed(()=>sortedRows.value.slice((page.value-1)*25,page.value*25));
