@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "sourceCommit": "b9258a8667fbb11ba900a9bf3e4860efed1cbce9",
+  "backendSources": [],
+  "frontendSources": [
+    "src/lib/commercialReceipt.ts",
+    "src/lib/financeReceipts.ts",
+    "src/lib/__tests__/commercialReceiptConcept.test.ts"
+  ],
+  "frontendAssets": [
+    "assets/FacturacionView.js",
+    "assets/FacturacionView.css",
+    "assets/MixedPaymentReceipt.vue_vue_type_script_setup_true_lang.js"
+  ]
+}
