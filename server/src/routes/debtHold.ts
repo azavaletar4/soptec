@@ -3,11 +3,15 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { flagOverdueContracts, applyDebtHold, reactivateContract, previewDebtService } from '../services/debtHoldService';
 
-// Corte y reactivacion por deuda — ver Fase 25. Lectura (y re-escaneo, que
-// solo marca) para todo el staff de facturacion; aplicar/reactivar el corte
-// REAL (toca MikroTik + OLT de verdad) queda restringido a SUPERADMIN/ADMIN
-// — pedido explicito: el corte es semiautomatico, pero confirmarlo siempre
-// lo hace un administrador, nunca FACTURACION.
+// Corte y reactivacion por deuda — ver Fase 25, reconstruida en Fase 39
+// SOLO para la OLT (decision expresa del propietario: igual que SmartOLT,
+// nunca toca MikroTik). Lectura (y re-escaneo, que solo marca, nunca toca
+// equipos) para todo el staff de facturacion; aplicar/reactivar el corte
+// REAL (toca la OLT de verdad) queda restringido a SUPERADMIN/ADMIN —
+// pedido explicito: el corte es semiautomatico, pero confirmarlo siempre
+// lo hace un administrador, nunca FACTURACION. Sin boton en el panel
+// todavia — solo alcanzable vía la API directa, a proposito, hasta validar
+// el comando real contra una ONT de prueba.
 export const debtHoldRoutes = new Hono();
 
 const STAFF_READ = ['SUPERADMIN', 'ADMIN', 'FACTURACION'] as const;
