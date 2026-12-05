@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "sourceCommit": "03e3364d697e6b41aeb395a83f75814b893de276",
+  "backendSources": [],
+  "frontendSources": [
+    "src/components/facturacion/PonCollections.vue"
+  ],
+  "frontendAssets": [
+    "assets/FacturacionView.js",
+    "assets/FacturacionView.css"
+  ]
+}
