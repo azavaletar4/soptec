@@ -4,14 +4,20 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { flagOverdueContracts, applyDebtHold, reactivateContract, previewDebtService } from '../services/debtHoldService';
 
 // Corte y reactivacion por deuda — ver Fase 25, reconstruida en Fase 39
-// SOLO para la OLT (decision expresa del propietario: igual que SmartOLT,
-// nunca toca MikroTik). Lectura (y re-escaneo, que solo marca, nunca toca
-// equipos) para todo el staff de facturacion; aplicar/reactivar el corte
-// REAL (toca la OLT de verdad) queda restringido a SUPERADMIN/ADMIN —
-// pedido explicito: el corte es semiautomatico, pero confirmarlo siempre
-// lo hace un administrador, nunca FACTURACION. Sin boton en el panel
-// todavia — solo alcanzable vía la API directa, a proposito, hasta validar
-// el comando real contra una ONT de prueba.
+// SOLO vía PPPoE/MikroTik (decision final del propietario, 05/12/2026, tras
+// probar en vivo sobre una ONT de prueba): cambia el perfil del secreto
+// PPPoE a uno de "morosos" ya armado en el router (perfil real, con lista
+// de direcciones bloqueada por firewall) y fuerza la reconexion — confirmado
+// real que corta internet de verdad y, a diferencia de deshabilitar el
+// secreto, no genera reintentos ni ensucia el log del router con muchos
+// clientes suspendidos a la vez. La OLT se descarto por completo (ver
+// advertencia en server/src/ssh/zteCommands.ts, setAdminStateCommands).
+// Lectura (y re-escaneo, que solo marca, nunca toca equipos) para todo el
+// staff de facturacion; aplicar/reactivar el corte REAL (toca MikroTik de
+// verdad) queda restringido a SUPERADMIN/ADMIN — pedido explicito: el corte
+// es semiautomatico, pero confirmarlo siempre lo hace un administrador,
+// nunca FACTURACION. Sin boton en el panel todavia — solo alcanzable vía la
+// API directa, a proposito.
 export const debtHoldRoutes = new Hono();
 
 const STAFF_READ = ['SUPERADMIN', 'ADMIN', 'FACTURACION'] as const;
