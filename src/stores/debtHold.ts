@@ -11,7 +11,6 @@ export interface StepResult {
 export interface ApplyResult {
   ok: boolean;
   mikrotik: StepResult;
-  olt: StepResult;
 }
 
 export const useDebtHoldStore = defineStore('debtHold', () => {
