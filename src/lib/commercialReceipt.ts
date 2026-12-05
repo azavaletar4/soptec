@@ -17,7 +17,11 @@ export function commercialReceipt(receipt:FinanceReceipt){
  const periods=d.periods.map(p=>({label:p.origin==='opening_balance'?`Saldo inicial al ${p.start.split('-').reverse().join('/')}`:commercialPeriod(p.start,p.end),balance:p.balanceAfter}));
  const credit=penCents(d.creditGenerated);
  const kind=receipt.reversal?'Pago revertido':d.promotion?'Promoción 3+1':d.kind==='parcial'?'Pago parcial':d.kind==='adelantado'?'Pago adelantado':'Pago completo';
- const concept=receipt.reversal?'Pago revertido':d.periods.some(p=>p.origin==='opening_balance')?'Pago de saldo inicial conciliado':d.promotion?'Tres mensualidades pagadas + cuarto mes gratis':d.kind==='parcial'?'Abono a mensualidad':!periods.length?'Anticipo para próximas mensualidades':d.kind==='adelantado'?'Pago anticipado de mensualidades':'Pago de mensualidad';
+ // Fase 38: el concepto es el motivo escrito a mano por quien registró el
+ // pago (nunca inventado) - solo los recibos emitidos ANTES de esta fase
+ // (sin d.reason, el campo no existía todavía) conservan la etiqueta
+ // automática anterior como respaldo histórico.
+ const concept=d.reason||(receipt.reversal?'Pago revertido':d.periods.some(p=>p.origin==='opening_balance')?'Pago de saldo inicial conciliado':d.promotion?'Tres mensualidades pagadas + cuarto mes gratis':d.kind==='parcial'?'Abono a mensualidad':!periods.length?'Anticipo para próximas mensualidades':d.kind==='adelantado'?'Pago anticipado de mensualidades':'Pago de mensualidad');
  return {number:d.number,business:'Comunicaciones Rayco',customer:d.metadata.client.name,subscriber:d.metadata.cintillo,
   service:d.metadata.plan||(d.metadata.service==='solo_iptv'?'IPTV':'Internet'),date:d.receivedDateOnly?new Date(d.receivedAt).toLocaleDateString('es-PE',{timeZone:'America/Lima'}):receiptDate(d.receivedAt),amount:formatPen(d.amount),
   method:receiptMethods[d.method]??d.method,kind,concept,periods,periodBalance:periods.length?formatPen(penDecimal(periodBalance)):null,

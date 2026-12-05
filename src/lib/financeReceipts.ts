@@ -2,6 +2,8 @@ import {formatPen} from './financeMoney';
 export interface ReceiptDocument {
  version:number;number:string;business:string;paymentId:string;receivedAt:string;amount:string;method:string;reference:string|null;
  collectorId:string;kind:'parcial'|'completo'|'adelantado';inAdvance:boolean;applied:string;creditGenerated:string;contractBalanceAfter:string;notice:string;receivedDateOnly?:boolean;
+ /** Motivo escrito a mano por el administrador al registrar el pago (fase 38) - nunca inventado. Ausente en recibos emitidos antes de esta fase. */
+ reason?:string|null;
  metadata:{client:{name:string;document:string|null};contract:string;cintillo:string|null;service:string;plan:string|null;monthlyFee?:string|number|null;zone:string|null;collector:string;currency:string;timezone:string};
  periods:{invoiceId:string;invoice:string;start:string;end:string;amount:string;applied:string;balanceAfter:string;origin?:string}[];
  promotion?:{invoice:string;start:string;end:string;discount:string|number};
