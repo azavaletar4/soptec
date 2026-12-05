@@ -1809,9 +1809,12 @@ onMounted(async () => {
             Corte automático por deuda (este contrato)
           </label>
           <p class="text-xs text-slate-500 mt-1">
-            Solo afecta a este contrato, nunca a otros servicios del mismo cliente. Por ahora este interruptor
-            <strong>no corta el servicio de nadie</strong> — la ejecución real sigue bloqueada mientras dure la
-            conciliación del backlog de Excel; queda guardado, listo para cuando se habilite.
+            Solo afecta a este contrato, nunca a otros servicios del mismo cliente. El corte real (cambia el
+            servicio a un plan restringido en el router y lo restaura al reactivar) ya está probado y
+            funcionando, pero <strong>todavía nadie lo dispara solo</strong>: el barrido automático que revisaría
+            este interruptor periódicamente sigue apagado a propósito. Por ahora, activarlo
+            <strong>no corta el servicio de nadie</strong> — queda guardado, listo para cuando se habilite ese
+            barrido automático.
           </p>
           <p v-if="!canToggleDebtHoldAuto" class="text-xs text-slate-400 mt-1">Solo ADMIN/SUPERADMIN puede activarlo.</p>
         </div>

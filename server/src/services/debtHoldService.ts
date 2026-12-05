@@ -160,12 +160,16 @@ export interface FlagResult { scanned: number; flagged: number; errors: number }
  * nunca marcar un contrato que no sería realmente elegible para corte.
  */
 export async function flagOverdueContracts(): Promise<FlagResult> {
+  // A proposito SIN filtrar por debt_hold_auto_enabled: marca TODOS los
+  // contratos realmente elegibles (con o sin el interruptor encendido) para
+  // que "Cortes por deuda" los muestre para revisión manual — el interruptor
+  // solo decide si, ADEMAS de marcarse, el corte se aplica solo (ver
+  // autoApplyFlaggedContracts).
   const { data: candidates, error } = await supabaseAdmin
     .from('service_contracts')
     .select('id')
     .eq('status', 'active')
-    .eq('debt_hold_status', 'none')
-    .eq('debt_hold_auto_enabled', true);
+    .eq('debt_hold_status', 'none');
   if (error) throw new Error(error.message);
   let flagged = 0;
   let errors = 0;
@@ -188,4 +192,57 @@ export async function flagOverdueContracts(): Promise<FlagResult> {
     }
   }
   return { scanned: candidates?.length ?? 0, flagged, errors };
+}
+
+export interface AutoApplyResult { scanned: number; applied: number; errors: number }
+
+/**
+ * Para contratos YA marcados 'pending' (por flagOverdueContracts) que además
+ * tienen el interruptor "Corte automático por deuda" encendido en su ficha
+ * (service_contracts.debt_hold_auto_enabled, decisión manual del
+ * administrador, por contrato — nunca masiva): aplica el corte real sin
+ * esperar confirmación humana. Los que NO tienen el interruptor encendido
+ * se quedan en 'pending' esperando revisión manual en "Cortes por deuda".
+ * applyDebtHold ya revalida elegibilidad completa justo antes de escribir,
+ * así que un cambio entre el marcado y este paso (p.ej. un pago que llegó
+ * justo en el medio) nunca produce un corte indebido.
+ */
+export async function autoApplyFlaggedContracts(): Promise<AutoApplyResult> {
+  const { data: candidates, error } = await supabaseAdmin
+    .from('service_contracts')
+    .select('id')
+    .eq('debt_hold_status', 'pending')
+    .eq('debt_hold_auto_enabled', true);
+  if (error) throw new Error(error.message);
+  let applied = 0;
+  let errors = 0;
+  for (const contract of candidates ?? []) {
+    try {
+      const result = await applyDebtHold(contract.id);
+      if (result.ok) applied += 1; else errors += 1;
+    } catch {
+      errors += 1;
+    }
+  }
+  return { scanned: candidates?.length ?? 0, applied, errors };
+}
+
+/**
+ * Pensada para llamarse justo después de registrar un pago (ver
+ * POST /api/invoices/payments): si este contrato está suspendido por corte
+ * y el pago ya le quitó toda deuda vencida verificada, lo reactiva solo —
+ * así el único trabajo humano es registrar el pago, nunca reactivar a mano.
+ * Nunca lanza: cualquier fallo queda auditado en debt_hold_events, nunca
+ * interrumpe ni retrasa la confirmación del pago en sí.
+ */
+export async function maybeAutoReactivateAfterPayment(contractId: string): Promise<void> {
+  try {
+    const { data: contract } = await supabaseAdmin.from('service_contracts').select('id, debt_hold_status').eq('id', contractId).single();
+    if (!contract || contract.debt_hold_status !== 'suspended') return;
+    const check = await previewDebtService(contractId);
+    if (check.hasVerifiedOverdue) return; // todavia tiene deuda vencida verificada - no reactivar
+    await reactivateContract(contractId);
+  } catch (e) {
+    await logEvent(contractId, 'error', `Reactivación automática tras pago falló: ${e instanceof Error ? e.message : 'error desconocido'}`).catch(() => {});
+  }
 }
