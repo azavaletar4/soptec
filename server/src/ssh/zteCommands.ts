@@ -296,11 +296,9 @@ export function registerOntCommands(params: {
  * Cambia el plan (perfiles tcont/traffic) de una ONT YA REGISTRADA, sin
  * recrearla (no toca serial/tipo/VLAN/service-port). Redeclarar "tcont 1
  * profile" y el traffic-limit del gemport sobre una interfaz ya existente
- * deberia sobreescribir el valor anterior (mismo mecanismo de
- * registerOntCommands, que si esta validado contra el equipo real) — pero
- * a diferencia de ese, ESTE COMANDO especifico (reconfigurar una ONU YA
- * activa con clientes) TODAVIA NO se probo contra el equipo real. Probar
- * primero con una ONU de baja criticidad antes de usarlo en masa.
+ * sobreescribe el valor anterior (mismo mecanismo de registerOntCommands).
+ * VALIDADO contra el equipo real (05/12/2026, ONT de prueba "oficina ofi",
+ * 1/2/2:21): aplicado y confirmado leyendo running-config despues.
  */
 export function changeOntProfileCommands(
   ref: ZteInterfaceRef,
@@ -321,13 +319,27 @@ export function changeOntProfileCommands(
   ];
 }
 
+/**
+ * Enciende/apaga la ONU por completo (equivalente real a "Disable ONU" de
+ * SmartOLT — a diferencia de changeOntProfileCommands, que solo limita el
+ * ancho de banda, esto corta la señal: la ONU deja de tener sesión PPPoE
+ * posible, "activo" desaparece de MikroTik de inmediato).
+ *
+ * CORREGIDO 05/12/2026: la primera version ponia "onu <id> admin-state X"
+ * dentro de la interfaz del PUERTO PON (interface gpon-olt_S/L/P) — la OLT
+ * real la rechazo ("Invalid command keyword" en el verbo "onu"). El comando
+ * correcto entra primero a la interfaz PROPIA de esa ONU
+ * (interface gpon-onu_S/L/P:ID, mismo patron ya validado por
+ * changeOntProfileCommands) y ahi aplica "admin-state" sin repetir el id.
+ * VALIDADO contra el equipo real (ONT de prueba "oficina ofi", 1/2/2:21).
+ */
 export function setAdminStateCommands(ref: ZteInterfaceRef, onuId: number, enable: boolean): string[] {
   const safeOnuId = sanitizeInt(onuId, 'onuId', { min: 0, max: 127 });
   return [
     'enable',
     'configure terminal',
-    `interface ${oltInterface(ref)}`,
-    `onu ${safeOnuId} admin-state ${enable ? 'enable' : 'disable'}`,
+    `interface ${onuInterface(ref, safeOnuId)}`,
+    `admin-state ${enable ? 'enable' : 'disable'}`,
     'exit',
   ];
 }

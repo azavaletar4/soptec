@@ -5,9 +5,10 @@ import { startFakeOltCli } from './fakeOltCli';
 import { TEST_USERNAME, TEST_PASSWORD } from '../../telnet/__tests__/fakeOltServer';
 import { parseFullRunningConfig } from '../../ssh/zteParsers';
 import { runTelnetCommands } from '../../telnet/client';
+import { setAdminStateCommands } from '../../ssh/zteCommands';
 
-// Fase 39: changeOntProfileCommands (ssh/zteCommands.ts) NUNCA se validó
-// contra la OLT real para una ONU YA ACTIVA — esta prueba es la mejor
+// Fase 39: changeOntProfileCommands YA SE VALIDÓ contra el equipo real
+// (05/12/2026, ONT de prueba "oficina ofi", 1/2/2:21) — esta prueba es la mejor
 // aproximación disponible sin equipo real: confirma que la secuencia exacta
 // de comandos se envía y se interpreta tal cual por el mismo simulador de
 // CLI ya usado para el alta (registerOntCommands, confirmado contra
@@ -54,4 +55,14 @@ test('changeOntProfileOnDevice: falla con mensaje claro si el equipo no responde
   } finally {
     await close();
   }
+});
+
+test('setAdminStateCommands: entra a la interfaz PROPIA de la ONU (no al puerto PON) — forma corregida tras el rechazo real del equipo', () => {
+  const ref = { shelf: 1, slot: 2, port: 2 };
+  assert.deepEqual(setAdminStateCommands(ref, 21, false), [
+    'enable', 'configure terminal', 'interface gpon-onu_1/2/2:21', 'admin-state disable', 'exit',
+  ]);
+  assert.deepEqual(setAdminStateCommands(ref, 21, true), [
+    'enable', 'configure terminal', 'interface gpon-onu_1/2/2:21', 'admin-state enable', 'exit',
+  ]);
 });
