@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useOltStore, type OltOnt, type OltDevice, type Tr069EnableStatusResult } from '@/stores/olt';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/lib/errors';
 import { runSignalRefresh } from '@/lib/signalRefreshFlow';
+import { enforceOntEvidence } from '@/lib/ontTelemetryEvidence';
+import { useOntEvidenceClock } from '@/composables/useOntEvidenceClock';
+import { formatOntDate as formatDate, ontReadingAge, formatOntPower, ontRxTone } from '@/lib/ontDetailPresentation';
+import OntDetailIcon from './OntDetailIcon.vue';
 import { gponVendorFromSerial, isThirdPartyOnt } from '@/lib/gponVendorId';
 import { deriveTr069EnableStatus, canManageTr069, shouldKeepPollingTr069, TR069_ENABLE_STATUS_LABEL, type Tr069EnableStatus } from '@/lib/tr069EnableStatus';
 
-// Replica el layout del panel de detalle de ONU estilo SmartOLT (columna de
-// identidad/config a la izquierda, grafico + estado en vivo a la derecha,
-// acciones abajo) pero con datos reales de esta app.
+// Ficha sobre los datos ya cargados: abrirla no consulta la OLT ni GenieACS.
 const props = defineProps<{
   ont: OltOnt;
   device: OltDevice;
@@ -20,7 +22,42 @@ const emit = defineEmits<{ close: []; openTr069: [ont: OltOnt]; editZone: [ont: 
 
 const oltStore = useOltStore();
 const auth = useAuthStore();
+const now = useOntEvidenceClock();
+const presented = computed(() => enforceOntEvidence(props.ont, now.value));
+const stateReadAt = computed(() => props.ont.telemetry?.stateReadAt);
+const stateLabel = computed(() => props.ont.admin_state === 'disable' ? 'Deshabilitada administrativamente' : STATUS_LABEL[presented.value.status]);
+const stateTone = computed(() => props.ont.admin_state === 'disable' ? 'warning' : { online: 'healthy', offline: 'danger', unknown: 'muted' }[presented.value.status]);
+const canViewClient = computed(() => ['SUPERADMIN', 'ADMIN', 'SOPORTE', 'FACTURACION'].includes(auth.role ?? ''));
+const linkedClient = computed(() => props.ont.client_id && props.ont.clients?.id === props.ont.client_id ? props.ont.clients : null);
+const linkedContract = computed(() => props.ont.contract_id && props.ont.service_contracts?.id === props.ont.contract_id ? props.ont.service_contracts : null);
 
+// Foco contenido en el diálogo, Escape y regreso al disparador del listado.
+const panel = ref<HTMLElement | null>(null);
+const confirmPanel = ref<HTMLElement | null>(null);
+let previousFocus: HTMLElement | null = null;
+let previousOverflow = '';
+function handleDialogKey(event: KeyboardEvent) {
+  const activePanel = showEnableConfirm.value ? confirmPanel.value : panel.value;
+  if (!activePanel) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (showEnableConfirm.value) showEnableConfirm.value = false;
+    else emit('close');
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const targets = [...activePanel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), summary, [tabindex="0"]')]
+    .filter(el => el.getClientRects().length > 0);
+  const first = targets[0];
+  const last = targets.at(-1);
+  if (!first || !last) { event.preventDefault(); activePanel.focus(); return; }
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === activePanel || !activePanel.contains(document.activeElement))) {
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !activePanel.contains(document.activeElement))) {
+    event.preventDefault(); first.focus();
+  }
+}
 const signalLoading = ref(false);
 const signalError = ref<string | null>(null);
 
@@ -39,9 +76,18 @@ const detectedVendor = computed(() => gponVendorFromSerial(props.ont.serial));
 const thirdPartyVendor = computed(() => isThirdPartyOnt(detectedVendor.value, props.device.brand));
 
 const tr069Status = ref<Tr069EnableStatusResult | null>(null);
+const tr069StatusLoading = ref(false);
+const tr069StatusError = ref<string | null>(null);
 const tr069Enabling = ref(false);
 const tr069EnableError = ref<string | null>(null);
 const showEnableConfirm = ref(false);
+watch(() => showEnableConfirm.value, async open => {
+  await nextTick();
+  if (open) confirmPanel.value?.focus();
+  else panel.value?.querySelector<HTMLElement>('[data-enable-tr069]')?.focus();
+});
+
+
 let tr069PollTimer: ReturnType<typeof setTimeout> | null = null;
 let tr069PollAttempts = 0;
 const TR069_POLL_MAX_ATTEMPTS = 12; // ~3 min a 15s por intento — suficiente para un primer Inform real, sin sondear para siempre.
@@ -54,15 +100,20 @@ const tr069EnableStatus = computed<Tr069EnableStatus>(() =>
     lastError: tr069EnableError.value,
     matchedDevice: tr069Status.value?.matchedDevice ?? null,
     enabledAt: props.ont.tr069_enabled_at ?? null,
-    nowMs: Date.now(),
+    nowMs: now.value,
   }),
 );
 
 async function refreshTr069Status() {
+  if (tr069StatusLoading.value) return;
+  tr069StatusLoading.value = true;
+  tr069StatusError.value = null;
   try {
     tr069Status.value = await oltStore.fetchTr069EnableStatus(props.device.id, props.ont.id);
-  } catch {
-    // Solo-lectura de apoyo visual: si falla, el badge se queda con el ultimo valor conocido.
+  } catch (e) {
+    tr069StatusError.value = getErrorMessage(e, 'No se pudo comprobar TR-069');
+  } finally {
+    tr069StatusLoading.value = false;
   }
 }
 
@@ -98,13 +149,18 @@ async function confirmEnableTr069Guided() {
 }
 
 onMounted(() => {
-  if (props.ont.tr069_enabled) {
-    refreshTr069Status().then(() => {
-      if (shouldKeepPollingTr069(tr069EnableStatus.value)) scheduleTr069Poll();
-    });
-  }
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', handleDialogKey, true);
+  panel.value?.focus();
 });
-onBeforeUnmount(stopTr069Poll);
+onBeforeUnmount(() => {
+  stopTr069Poll();
+  document.removeEventListener('keydown', handleDialogKey, true);
+  document.body.style.overflow = previousOverflow;
+  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+});
 
 // ---- WAN/PPPoE por OMCI (Fase 75/76) — ver zteCommands.ts
 // configureWanPppoeCommands. "Autorizar ONU" ya lo hace solo cuando tiene la
@@ -129,36 +185,21 @@ const interfaceRef = computed(
 
 const profileLabel = computed(() => {
   const { tcont_profile, traffic_profile } = props.ont;
-  if (!tcont_profile && !traffic_profile) return 'Ninguno';
-  return `${tcont_profile ?? '—'} / ${traffic_profile ?? '—'}`;
+  if (!tcont_profile && !traffic_profile) return 'Sin perfil registrado';
+  return `${tcont_profile || '—'} / ${traffic_profile || '—'}`;
 });
 
 const clientName = computed(() => {
-  const c = props.ont.clients;
+  const c = linkedClient.value;
   if (c) return `${c.first_name} ${c.last_name}`;
-  return props.ont.description ? `${props.ont.description} (de la OLT, sin vincular)` : 'Sin asignar';
+  return 'Pendiente de vincular';
 });
 
 const STATUS_LABEL: Record<OltOnt['status'], string> = { online: 'En línea', offline: 'Desconectada', unknown: 'No confirmado' };
-const STATUS_DOT: Record<OltOnt['status'], string> = { online: 'bg-emerald-400', offline: 'bg-red-400', unknown: 'bg-slate-500' };
 const EVIDENCE_LABEL: Record<string, string> = { failed: 'Consulta fallida', absent: 'Serial no encontrado en la OLT', moved: 'Serial detectado en otra posición', conflict: 'La posición corresponde a otro serial', ambiguous: 'Identidad ambigua', unconfirmed: 'Pendiente de verificación', expired: 'Lectura vencida' };
 
-function relativeTime(value: string | null): string {
-  if (!value) return 'nunca';
-  const ms = Date.now() - new Date(value).getTime();
-  const min = Math.round(ms / 60000);
-  if (min < 1) return 'hace instantes';
-  if (min < 60) return `hace ${min} min`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `hace ${hr} h`;
-  return `hace ${Math.round(hr / 24)} d`;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 async function refreshSignal() {
+  if (signalLoading.value) return;
   signalLoading.value = true;
   signalError.value = null;
   // runSignalRefresh() usa el rx/tx que devuelve getSignal() para actualizar
@@ -209,178 +250,153 @@ async function toggleConfig() {
 
 <template>
   <Teleport to="body">
-    <div class="modal-overlay" @click.self="emit('close')">
-      <div class="w-full max-w-3xl modal-panel max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between mb-5">
-          <div>
-            <h2 class="text-lg font-semibold">{{ ont.serial }}</h2>
-            <p class="text-xs text-slate-500 font-mono">{{ interfaceRef }}</p>
+    <div class="modal-overlay onu-overlay" @click.self="emit('close')">
+      <div ref="panel" class="onu-panel" role="dialog" aria-modal="true" aria-labelledby="onu-title" tabindex="-1" :inert="showEnableConfirm">
+        <header class="onu-header">
+          <div class="onu-heading">
+            <span class="onu-kicker">Detalle del equipo</span>
+            <h2 id="onu-title">ONU <span>{{ ont.serial }}</span></h2>
+            <p>{{ ont.onu_type || 'Tipo no registrado' }} <span aria-hidden="true">·</span> {{ device.name }} <span aria-hidden="true">·</span> {{ ont.frame }}/{{ ont.slot }}/{{ ont.port }}:{{ ont.ont_id }}</p>
           </div>
-          <button class="btn-ghost !p-2" @click="emit('close')" aria-label="Cerrar">✕</button>
-        </div>
-
-        <div class="grid md:grid-cols-2 gap-6">
-          <!-- Columna izquierda: identidad / configuracion -->
-          <dl class="space-y-2.5 text-sm">
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">OLT</dt><dd class="text-right">{{ device.name }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Slot</dt><dd class="text-right">{{ ont.slot }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Puerto</dt><dd class="text-right">{{ ont.port }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">ONU</dt><dd class="text-right font-mono text-xs">{{ interfaceRef }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Canal GPON</dt><dd class="text-right">GPON</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">SN</dt><dd class="text-right font-mono text-xs">{{ ont.serial }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Tipo de ONU</dt><dd class="text-right">{{ ont.onu_type ?? '—' }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Perfil (subida/bajada)</dt><dd class="text-right">{{ profileLabel }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Zona</dt><dd class="text-right">{{ zoneName ?? '—' }}</dd></div>
-            <div class="flex justify-between gap-3">
-              <dt class="text-slate-500">Splitter</dt>
-              <dd class="text-right">{{ ont.splitter ?? '—' }}<span v-if="ont.splitter_port"> / {{ ont.splitter_port }}</span></dd>
-            </div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Nombre</dt><dd class="text-right">{{ clientName }}</dd></div>
-            <div class="flex justify-between gap-3">
-              <dt class="text-slate-500">Dirección</dt>
-              <dd class="text-right">{{ ont.clients?.address ?? ont.address_comment ?? '—' }}</dd>
-            </div>
-            <div class="flex justify-between gap-3">
-              <dt class="text-slate-500">Contacto</dt>
-              <dd class="text-right">{{ ont.clients?.phone ?? ont.contact ?? '—' }}</dd>
-            </div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">Registrado</dt><dd class="text-right">{{ formatDate(ont.created_at) }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-500">ID externo (ONU)</dt><dd class="text-right font-mono text-xs">{{ ont.serial }}</dd></div>
-          </dl>
-
-          <!-- Columna derecha: grafico + estado en vivo -->
-          <div class="flex flex-col gap-4">
-            <svg viewBox="0 0 260 90" class="w-full h-auto">
-              <rect x="4" y="4" width="252" height="82" rx="10" class="fill-slate-100" />
-              <rect x="4" y="4" width="252" height="82" rx="10" fill="none" class="stroke-slate-400" stroke-width="1" />
-              <g v-for="(label, i) in ['PON', 'Tel2', 'Tel1']" :key="label">
-                <rect :x="16 + i * 30" y="24" width="22" height="16" rx="2" class="fill-slate-700" />
-                <text :x="27 + i * 30" y="52" text-anchor="middle" font-size="8" class="fill-slate-600">{{ label }}</text>
-              </g>
-              <g v-for="(label, i) in ['LAN4', 'LAN3', 'LAN2', 'LAN1']" :key="label">
-                <rect :x="108 + i * 26" y="24" width="20" height="16" rx="2" class="fill-amber-500" />
-                <text :x="118 + i * 26" y="52" text-anchor="middle" font-size="8" class="fill-slate-600">{{ label }}</text>
-              </g>
-              <circle cx="228" cy="30" r="2.5" class="fill-slate-500" />
-              <rect x="220" y="42" width="18" height="12" rx="2" class="fill-slate-800" />
-              <circle cx="234" cy="48" r="3" class="fill-red-500" />
-              <text x="130" y="80" text-anchor="middle" font-size="7" class="fill-slate-500">ONT genérica (ilustrativa)</text>
-            </svg>
-
-            <div class="surface p-4 space-y-2.5 text-sm">
-              <div class="flex justify-between items-center">
-                <span class="text-slate-500">Estado</span>
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full" :class="STATUS_DOT[ont.status]"></span>
-                  {{ STATUS_LABEL[ont.status] }}
-                  <span v-if="ont.telemetry?.stateReadAt" class="text-xs text-slate-500">({{ relativeTime(ont.telemetry.stateReadAt) }})</span>
-                </span>
+          <button class="onu-close" aria-label="Cerrar ficha ONU" @click="emit('close')"><OntDetailIcon name="close" /></button>
+        </header>
+        <div class="onu-content">
+          <section class="onu-card onu-operational" aria-label="Resumen operativo">
+            <div class="onu-state-row">
+              <div>
+                <span class="onu-kicker">Estado de la ONU</span>
+                <div class="onu-state" :class="'tone-' + stateTone"><span class="onu-dot"></span>{{ stateLabel }}</div>
               </div>
-              <div class="flex justify-between">
-                <span class="text-slate-500">Señal Rx / Tx</span>
-                <span>{{ ont.rx_power ?? '—' }} / {{ ont.tx_power ?? '—' }} dBm</span>
+              <div class="onu-check-time">
+                <span>Última lectura de estado · {{ ontReadingAge(stateReadAt, now) }}</span>
+                <time v-if="stateReadAt" :datetime="stateReadAt">{{ formatDate(stateReadAt) }} · Lima</time>
+                <span v-else>Sin comprobación registrada</span>
               </div>
-              <p v-if="ont.telemetry?.signalReadAt" class="text-xs text-slate-500">Señal consultada: {{ relativeTime(ont.telemetry.signalReadAt) }}.</p>
-              <p v-if="ont.telemetry?.outcome !== 'valid'" class="text-xs text-amber-700">
-                Sin lectura vigente atribuible a este serial. {{ EVIDENCE_LABEL[ont.telemetry?.outcome ?? 'unconfirmed'] }}.
+            </div>
+            <div class="onu-signal-row" :aria-busy="signalLoading">
+              <div class="onu-power">
+                <span class="onu-label">Rx ONU <span>· recepción</span></span>
+                <strong :class="'tone-' + ontRxTone(presented.rx_power)">{{ formatOntPower(presented.rx_power) }}</strong>
+              </div>
+              <div class="onu-power">
+                <span class="onu-label">Tx ONU <span>· transmisión</span></span>
+                <strong>{{ formatOntPower(presented.tx_power) }}</strong>
+              </div>
+              <button class="onu-button onu-button-primary" :disabled="signalLoading" @click="refreshSignal">
+                <OntDetailIcon name="signal" />{{ signalLoading ? 'Consultando…' : 'Consultar señal' }}
+              </button>
+            </div>
+            <div class="onu-reading-notes" aria-live="polite">
+              <p v-if="presented.telemetry?.signalOutcome === 'valid' && ont.telemetry?.signalReadAt" class="onu-caption">
+                Señal leída {{ ontReadingAge(ont.telemetry.signalReadAt, now) }} · {{ formatDate(ont.telemetry.signalReadAt) }} · Lima
+              </p>
+              <p v-if="presented.telemetry?.outcome !== 'valid'" class="onu-notice">
+                Sin lectura vigente atribuible a este serial. {{ EVIDENCE_LABEL[presented.telemetry?.outcome ?? 'unconfirmed'] || 'Pendiente de verificación' }}.
                 <template v-if="ont.telemetry?.observedSerial">Serial observado: {{ ont.telemetry.observedSerial }}.</template>
               </p>
-              <p v-if="ont.telemetry?.historical" class="text-xs text-slate-500">
-                Registro guardado, sin validar como señal actual:
-                {{ ont.telemetry.historical.rxPower ?? '—' }} / {{ ont.telemetry.historical.txPower ?? '—' }} dBm.
-                <template v-if="ont.telemetry.historical.at">Registro: {{ ont.telemetry.historical.at }}.</template>
-              </p>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-500">TR-069</span>
-                <span
-                  class="badge"
-                  :class="{
-                    conectado: 'bg-emerald-500/15 text-emerald-700',
-                    configurado: 'bg-sky-500/15 text-sky-700',
-                    esperando_conexion: 'bg-amber-500/15 text-amber-700',
-                    sin_comunicacion_reciente: 'bg-orange-500/15 text-orange-700',
-                    habilitando: 'bg-amber-500/15 text-amber-700',
-                    error: 'bg-red-500/15 text-red-600',
-                    no_habilitado: 'bg-slate-200 text-slate-600',
-                  }[tr069EnableStatus]"
-                >
-                  {{ TR069_ENABLE_STATUS_LABEL[tr069EnableStatus] }}
-                </span>
+              <div v-if="ont.telemetry?.historical" class="onu-history">
+                <strong>Lectura guardada · no es una medición actual</strong>
+                <p>Rx ONU: {{ formatOntPower(ont.telemetry.historical.rxPower, 'Sin dato') }} <span aria-hidden="true">·</span> Tx ONU: {{ formatOntPower(ont.telemetry.historical.txPower, 'Sin dato') }}</p>
+                <p>{{ formatDate(ont.telemetry.historical.at) }}<template v-if="typeof ont.telemetry.historical.at === 'string' && Number.isFinite(Date.parse(ont.telemetry.historical.at))"> · Lima</template></p>
               </div>
-              <div v-if="ont.tr069_enabled" class="flex justify-between gap-3">
-                <span class="text-slate-500">ACS</span>
-                <span class="text-right font-mono text-xs break-all">{{ ont.tr069_acs_url }}</span>
-              </div>
-              <p v-if="tr069EnableError" class="text-xs text-red-600">{{ tr069EnableError }}</p>
-              <div class="flex justify-between">
-                <span class="text-slate-500">VLAN</span>
-                <span>{{ ont.vlan ?? '—' }}</span>
-              </div>
-              <p v-if="signalError" class="text-xs text-red-600 pt-1">{{ signalError }}</p>
+              <p v-if="signalLoading" class="onu-caption" role="status">Consulta en curso. Espera el resultado antes de volver a consultar.</p>
+              <p v-if="signalError" class="onu-error" role="alert">{{ signalError }}</p>
             </div>
+            <div class="onu-service-overview" aria-label="Cliente y perfil del servicio">
+              <div><span class="onu-label">Cliente vinculado</span><p>{{ clientName }}</p></div>
+              <div><span class="onu-label">Perfil T-CONT / tráfico</span><p>{{ profileLabel }}</p></div>
+            </div>
+          </section>
+          <div class="onu-info-grid">
+            <section class="onu-card onu-client" aria-labelledby="onu-client-title">
+              <h3 id="onu-client-title">Cliente</h3>
+              <p class="onu-client-name">{{ clientName }}</p>
+              <p v-if="!linkedClient && ont.description" class="onu-caption">Descripción de la OLT, sin vínculo verificado: {{ ont.description }}</p>
+              <dl class="onu-data">
+                <div><dt>Dirección</dt><dd>{{ linkedClient?.address || ont.address_comment || 'Sin dirección registrada' }}</dd></div>
+                <div><dt>Contacto</dt><dd>{{ linkedClient?.phone || ont.contact || 'Sin contacto registrado' }}</dd></div>
+                <div v-if="linkedContract"><dt>Contrato</dt><dd>{{ linkedContract.contract_number || 'Sin número registrado' }}</dd></div>
+                <div v-if="linkedContract?.client_code"><dt>Código de cliente</dt><dd>{{ linkedContract.client_code }}</dd></div>
+              </dl>
+              <div v-if="linkedClient && canViewClient" class="onu-client-links">
+                <RouterLink :to="{ name: 'cliente-detalle', params: { id: linkedClient.id } }" @click="emit('close')">Ver ficha del cliente <span aria-hidden="true">↗</span></RouterLink>
+                <RouterLink v-if="linkedContract" :to="{ name: 'cliente-servicio-detalle', params: { id: linkedClient.id, contractId: linkedContract.id } }" @click="emit('close')">Ver contrato <span aria-hidden="true">↗</span></RouterLink>
+              </div>
+            </section>
+            <section class="onu-card" aria-labelledby="onu-network-title">
+              <h3 id="onu-network-title">Red y servicio</h3>
+              <dl class="onu-data">
+                <div><dt>OLT</dt><dd>{{ device.name }}</dd></div>
+                <div><dt>Slot / puerto PON / ONU</dt><dd>{{ ont.slot }} / {{ ont.port }} / {{ ont.ont_id }}</dd></div>
+                <div><dt>Zona</dt><dd>{{ zoneName || 'Sin zona registrada' }}</dd></div>
+                <div><dt>Splitter / puerto</dt><dd>{{ ont.splitter || 'Sin registrar' }}<template v-if="ont.splitter_port"> / {{ ont.splitter_port }}</template></dd></div>
+                <div><dt>VLAN</dt><dd>{{ ont.vlan ?? 'Sin registrar' }}</dd></div>
+                <div class="onu-profile"><dt>Perfil T-CONT / tráfico</dt><dd>{{ profileLabel }}</dd></div>
+              </dl>
+            </section>
+            <section class="onu-card onu-equipment" aria-labelledby="onu-equipment-title">
+              <div>
+                <h3 id="onu-equipment-title">Equipo</h3>
+                <dl class="onu-data">
+                  <div><dt>Tipo / modelo</dt><dd>{{ ont.onu_type || 'Sin registrar' }}</dd></div>
+                  <div><dt>Registrado · Lima</dt><dd>{{ formatDate(ont.created_at) }}</dd></div>
+                </dl>
+              </div>
+              <div class="onu-tr069">
+                <h3>Gestión TR-069</h3>
+                <span class="badge" :class="{
+                  conectado: 'bg-emerald-500/15 text-emerald-700', configurado: 'bg-sky-500/15 text-sky-700',
+                  esperando_conexion: 'bg-amber-500/15 text-amber-700', sin_comunicacion_reciente: 'bg-orange-500/15 text-orange-700',
+                  habilitando: 'bg-amber-500/15 text-amber-700', error: 'bg-red-500/15 text-red-600', no_habilitado: 'bg-slate-200 text-slate-600',
+                }[tr069EnableStatus]">{{ ont.tr069_enabled && !tr069Status && !tr069Enabling && !tr069EnableError ? 'Habilitado · sin comprobar' : TR069_ENABLE_STATUS_LABEL[tr069EnableStatus] }}</span>
+                <p v-if="ont.tr069_enabled && !tr069Status" class="onu-caption">Comunicación sin comprobar en esta ficha.</p>
+                <p v-if="tr069Status?.matchedDevice?.last_seen_at" class="onu-caption">Último contacto: {{ formatDate(tr069Status.matchedDevice.last_seen_at) }} · Lima</p>
+                <div class="onu-tr069-actions">
+                  <button v-if="ont.tr069_enabled" class="onu-button" :disabled="tr069StatusLoading" @click="refreshTr069Status"><OntDetailIcon name="check" />{{ tr069StatusLoading ? 'Comprobando…' : 'Comprobar TR-069' }}</button>
+                  <button v-if="canManageTr069(tr069EnableStatus)" class="onu-button" @click="emit('openTr069', ont)"><OntDetailIcon name="network" />Administrar TR-069</button>
+                  <button v-else-if="canEnableTr069Guided && (tr069EnableStatus === 'no_habilitado' || tr069EnableStatus === 'error')" class="onu-button" data-enable-tr069 @click="showEnableConfirm = true"><OntDetailIcon name="network" />Habilitar TR-069</button>
+                  <button v-else-if="tr069Enabling || (tr069Status && (tr069EnableStatus === 'habilitando' || tr069EnableStatus === 'esperando_conexion'))" class="onu-button" disabled>{{ TR069_ENABLE_STATUS_LABEL[tr069EnableStatus] }}</button>
+                </div>
+                <p v-if="tr069EnableError || tr069StatusError" class="onu-error" role="alert">{{ tr069EnableError || tr069StatusError }}</p>
+              </div>
+              <details class="onu-technical">
+                <summary>Datos técnicos adicionales</summary>
+                <dl class="onu-data">
+                  <div><dt>Interfaz GPON</dt><dd class="onu-mono">{{ interfaceRef }}</dd></div>
+                  <div><dt>Canal</dt><dd>GPON</dd></div>
+                  <div v-if="ont.tr069_enabled"><dt>ACS</dt><dd class="onu-mono">{{ ont.tr069_acs_url || 'Sin registrar' }}</dd></div>
+                </dl>
+              </details>
+            </section>
           </div>
-        </div>
-
-        <div v-if="configOpen" class="mt-4">
-          <p v-if="configLoading" class="text-xs text-slate-500">Consultando...</p>
-          <p v-else-if="configError" class="text-xs text-red-600">{{ configError }}</p>
-          <pre v-else class="text-xs bg-white border border-slate-200 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">{{ configText }}</pre>
-        </div>
-
-        <div class="flex flex-wrap gap-2 mt-6">
-          <button class="btn-secondary" :disabled="signalLoading" @click="refreshSignal">
-            {{ signalLoading ? 'Consultando...' : 'Consultar señal' }}
-          </button>
-          <button class="btn-secondary" @click="emit('editZone', ont)">Editar información</button>
-          <button v-if="!ont.client_id && canLinkOnt" class="btn-primary" @click="emit('link', ont)">
-            Vincular a cliente
-          </button>
-          <button class="btn-secondary" @click="toggleConfig">
-            {{ configOpen ? 'Ocultar running-config' : 'Ver running-config' }}
-          </button>
-          <button v-if="canManageTr069(tr069EnableStatus)" class="btn-primary" @click="emit('openTr069', ont)">
-            Administrar TR-069
-          </button>
-          <button
-            v-else-if="canEnableTr069Guided && (tr069EnableStatus === 'no_habilitado' || tr069EnableStatus === 'error')"
-            class="btn-primary"
-            @click="showEnableConfirm = true"
-          >
-            Habilitar TR-069
-          </button>
-          <button
-            v-else-if="tr069EnableStatus === 'habilitando' || tr069EnableStatus === 'esperando_conexion'"
-            class="btn-secondary"
-            disabled
-          >
-            {{ TR069_ENABLE_STATUS_LABEL[tr069EnableStatus] }}
-          </button>
-          <button class="btn-ghost ml-auto" @click="emit('close')">Cerrar</button>
-        </div>
-
-        <div class="mt-4 pt-3 border-t border-slate-200">
-          <button class="text-xs text-amber-700 hover:underline" @click="wanPppoeOpen = !wanPppoeOpen">
-            {{ wanPppoeOpen ? 'Ocultar' : 'Configurar WAN/PPPoE desde la OLT' }}
-          </button>
-          <div v-if="wanPppoeOpen" class="mt-3 surface p-4 border border-amber-300">
-            <p class="text-xs text-amber-700 mb-3">
-              Empuja el WAN/PPPoE por OMCI (<code>pon-onu-mng</code> / <code>wan-ip</code>) en vez de que el técnico
-              lo configure a mano en la página web local del equipo — "Autorizar ONU" ya hace esto solo cuando tiene
-              la clave a mano; usá este botón para el resto de los casos. El VLAN-profile debe existir YA creado en
-              la OLT.
-            </p>
+          <section class="onu-card onu-actions" aria-label="Acciones de la ONU">
+            <button class="onu-button" @click="emit('editZone', ont)"><OntDetailIcon name="edit" />Editar información</button>
+            <button class="onu-button" :aria-expanded="configOpen" aria-controls="onu-config" @click="toggleConfig"><OntDetailIcon name="config" />{{ configOpen ? 'Ocultar configuración' : 'Ver configuración' }}</button>
+            <button v-if="!ont.client_id && canLinkOnt" class="onu-button" @click="emit('link', ont)"><OntDetailIcon name="link" />Vincular a cliente</button>
+          </section>
+          <section v-if="configOpen" id="onu-config" class="onu-card" aria-label="Configuración de la ONU" :aria-busy="configLoading">
+            <h3>Configuración de la ONU</h3>
+            <p v-if="configLoading" role="status" class="onu-caption">Consultando configuración…</p>
+            <p v-else-if="configError" class="onu-error" role="alert">{{ configError }}</p>
+            <pre v-else class="onu-config">{{ configText }}</pre>
+          </section>
+          <div class="onu-advanced">
+            <p class="onu-caption">Uso habitual: configurar WAN/PPPoE manualmente en la web de la ONT.</p>
+            <button class="onu-advanced-toggle" :aria-expanded="wanPppoeOpen" aria-controls="onu-wan" @click="wanPppoeOpen = !wanPppoeOpen">{{ wanPppoeOpen ? 'Ocultar configuración avanzada' : 'Configurar WAN/PPPoE desde la OLT' }}</button>
+            <div v-if="wanPppoeOpen" id="onu-wan" class="onu-card onu-advanced-form">
+              <p class="onu-notice">Acceso avanzado existente: envía WAN/PPPoE por OMCI a esta ONT. El VLAN-profile debe existir en la OLT. Usa la configuración manual del equipo para el trabajo habitual.</p>
             <form class="grid sm:grid-cols-3 gap-3" @submit.prevent="submitWanPppoe">
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Usuario PPPoE</label>
-                <input v-model="wanPppoeForm.username" required class="field-input text-sm" />
+                <label for="onu-wan-user" class="block text-xs text-slate-600 mb-1">Usuario PPPoE</label>
+                <input id="onu-wan-user" v-model="wanPppoeForm.username" required class="field-input text-sm" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Clave PPPoE</label>
-                <input v-model="wanPppoeForm.password" type="password" autocomplete="new-password" required class="field-input text-sm" />
+                <label for="onu-wan-password" class="block text-xs text-slate-600 mb-1">Clave PPPoE</label>
+                <input id="onu-wan-password" v-model="wanPppoeForm.password" type="password" autocomplete="new-password" required class="field-input text-sm" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">VLAN-profile (ya existente en la OLT)</label>
-                <input v-model="wanPppoeForm.vlanProfile" required class="field-input text-sm" placeholder="Nombre real del perfil, ej. 120" />
+                <label for="onu-wan-profile" class="block text-xs text-slate-600 mb-1">VLAN-profile (ya existente en la OLT)</label>
+                <input id="onu-wan-profile" v-model="wanPppoeForm.vlanProfile" required class="field-input text-sm" placeholder="Nombre real del perfil, ej. 120" />
               </div>
               <div class="sm:col-span-3">
                 <button type="submit" :disabled="wanPppoeSaving" class="btn-secondary text-sm">
@@ -392,17 +408,18 @@ async function toggleConfig() {
             <p v-if="wanPppoeOk" class="text-xs text-emerald-600 mt-2">
               Comando enviado a la OLT. Revisá si el equipo ya empieza a navegar.
             </p>
+            </div>
           </div>
         </div>
+        <footer class="onu-footer"><span>SMART RAYCO <span aria-hidden="true">·</span> Ficha ONU</span><button class="onu-button" @click="emit('close')">Cerrar ficha</button></footer>
       </div>
     </div>
   </Teleport>
-
   <!-- Confirmacion de habilitacion guiada de TR-069 (boton individual, 2026-10-27) -->
   <Teleport to="body">
     <div v-if="showEnableConfirm" class="modal-overlay" @click.self="showEnableConfirm = false">
-      <div class="w-full max-w-md modal-panel">
-        <h2 class="text-lg font-semibold mb-1">Habilitar TR-069 — {{ ont.serial }}</h2>
+      <div ref="confirmPanel" class="w-full max-w-md modal-panel onu-confirm" role="dialog" aria-modal="true" aria-labelledby="onu-confirm-title" tabindex="-1">
+        <h2 id="onu-confirm-title" class="text-lg font-semibold mb-1">Habilitar TR-069 — {{ ont.serial }}</h2>
         <p class="text-xs text-slate-500 font-mono mb-4">{{ interfaceRef }}</p>
 
         <dl class="space-y-2 text-sm mb-4">
@@ -439,3 +456,115 @@ async function toggleConfig() {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.onu-overlay { padding: 24px; }
+.onu-panel { width: 100%; max-width: 1000px; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; background: #f3f6fa; border: 1px solid #dce4ed; border-radius: 20px; box-shadow: 0 24px 80px #0f172a30; color: #1e293b; overflow: hidden; }
+.onu-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 26px; background: white; border-top: 4px solid #0284c7; border-bottom: 1px solid #e2e8f0; flex: none; }
+.onu-heading { min-width: 0; }
+.onu-kicker { display: block; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #64748b; }
+.onu-heading h2 { margin: 4px 0 5px; font-size: 23px; line-height: 1.3; font-weight: 750; color: #0f172a; overflow-wrap: anywhere; }
+.onu-heading h2 span { margin-left: 4px; }
+.onu-heading p { font-size: 13px; line-height: 1.6; color: #64748b; overflow-wrap: anywhere; }
+.onu-heading p > span { margin: 0 6px; color: #cbd5e1; }
+.onu-close { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; }
+.onu-close:hover { background: #f1f5f9; }
+.onu-content { padding: 20px 26px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.onu-card { min-width: 0; padding: 20px; border-radius: 14px; background: white; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px #0f172a04; }
+.onu-card h3 { color: #0f172a; font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+.onu-state-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.onu-state { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 650; margin-top: 6px; }
+.onu-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.onu-check-time { display: grid; gap: 4px; text-align: right; font-size: 11px; color: #64748b; }
+.onu-signal-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 18px; padding-top: 18px; margin-top: 16px; border-top: 1px solid #edf2f7; }
+.onu-power { display: grid; gap: 6px; min-width: 0; }
+.onu-label { font-size: 12px; font-weight: 600; color: #475569; }
+.onu-label span { font-weight: 400; color: #64748b; }
+.onu-power strong { font-size: 19px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.onu-reading-notes { display: grid; gap: 9px; margin-top: 14px; }
+.onu-service-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; border-top: 1px solid #edf2f7; padding-top: 12px; margin-top: 14px; }
+.onu-service-overview > div { min-width: 0; }
+.onu-service-overview p { font-size: 12px; font-weight: 600; color: #334155; line-height: 1.6; margin-top: 4px; overflow-wrap: anywhere; }
+.onu-caption { font-size: 11px; color: #64748b; line-height: 1.65; overflow-wrap: anywhere; }
+.onu-notice { font-size: 12px; color: #92400e; line-height: 1.6; overflow-wrap: anywhere; }
+.onu-history { border: 1px solid #fde6b2; border-radius: 9px; padding: 10px 12px; color: #92400e; background: #fffbeb; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+.onu-history strong { font-weight: 650; }
+.onu-history p > span { padding: 0 5px; }
+.onu-error { color: #b91c1c; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.tone-healthy { color: #047857; }
+.tone-warning { color: #b45309; }
+.tone-danger { color: #b91c1c; }
+.tone-muted { color: #64748b; }
+.onu-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.onu-client-name { font-size: 17px; line-height: 1.45; font-weight: 650; margin-bottom: 14px; overflow-wrap: anywhere; }
+.onu-data { font-size: 12px; line-height: 1.65; }
+.onu-data > div { display: grid; grid-template-columns: minmax(100px, .8fr) minmax(0, 1.2fr); gap: 12px; padding: 5px 0; }
+.onu-data dt { color: #64748b; }
+.onu-data dd { text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+.onu-profile { margin-top: 7px; padding-top: 11px !important; border-top: 1px solid #edf2f7; }
+.onu-client-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; }
+.onu-client-links a { color: #0369a1; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.onu-equipment { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.onu-tr069 { border-left: 1px solid #edf2f7; padding-left: 26px; min-width: 0; }
+.onu-tr069 h3 { margin-bottom: 10px; }
+.onu-tr069 .badge { max-width: 100%; white-space: normal; }
+.onu-tr069 .onu-caption { margin-top: 7px; }
+.onu-tr069-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.onu-tr069-actions .onu-button { font-size: 12px; padding: 8px 10px; }
+.onu-technical { grid-column: 1 / -1; border-top: 1px solid #edf2f7; padding-top: 12px; margin-top: 16px; }
+.onu-technical summary { color: #475569; font-size: 12px; font-weight: 600; cursor: pointer; padding: 3px 0; }
+.onu-technical .onu-data { margin-top: 10px; }
+.onu-mono { font-family: ui-monospace, monospace; font-size: 11px; }
+.onu-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding: 14px 20px; }
+.onu-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px 14px; min-height: 40px; background: white; font-size: 12px; font-weight: 600; line-height: 1.4; color: #334155; cursor: pointer; }
+.onu-button:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+.onu-button-primary { color: white; background: #0284c7; border-color: #0284c7; box-shadow: 0 3px 8px #0284c725; }
+.onu-button-primary:hover:not(:disabled) { background: #0369a1; border-color: #0369a1; }
+.onu-button:disabled { opacity: .6; cursor: wait; }
+.onu-panel :is(button, a, summary):focus-visible, .onu-confirm :is(button, input):focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
+.onu-panel:focus, .onu-confirm:focus { outline: none; }
+.onu-config { font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; line-height: 1.7; }
+#onu-config { margin-top: 16px; }
+.onu-advanced { margin-top: 18px; padding: 0 2px; }
+.onu-advanced-toggle { margin-top: 5px; font-size: 11px; font-weight: 600; color: #92400e; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px 0; text-align: left; }
+.onu-advanced-form { margin-top: 10px; border-color: #fcd34d; }
+.onu-advanced-form form { margin-top: 16px; }
+.onu-footer { padding: 12px 26px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: white; border-top: 1px solid #e2e8f0; flex: none; }
+.onu-footer > span { color: #64748b; font-size: 10px; font-weight: 600; letter-spacing: .04em; }
+.onu-footer > span span { margin: 0 5px; }
+.onu-confirm { max-height: calc(100dvh - 32px); overflow-y: auto; overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  .onu-info-grid { grid-template-columns: 1fr 1.1fr 1fr; }
+  .onu-equipment { display: block; grid-column: auto; }
+  .onu-tr069 { margin-top: 14px; padding: 14px 0 0; border-left: 0; border-top: 1px solid #edf2f7; }
+  .onu-data > div { grid-template-columns: minmax(75px, .8fr) minmax(0, 1.2fr); gap: 10px; }
+  .onu-data dd { text-align: left; }
+  .onu-profile { display: block !important; }
+  .onu-profile dd { margin-top: 4px; }
+  .onu-client-links { flex-direction: column; gap: 10px; }
+}
+@media (max-width: 640px) {
+  .onu-overlay { padding: 8px; }
+  .onu-panel { max-height: calc(100dvh - 16px); border-radius: 14px; }
+  .onu-header { padding: 16px; gap: 8px; }
+  .onu-heading h2 { font-size: 19px; }
+  .onu-heading p { font-size: 11px; }
+  .onu-content { padding: 12px; }
+  .onu-card { padding: 16px; border-radius: 12px; }
+  .onu-state-row { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .onu-check-time { text-align: left; }
+  .onu-signal-row { grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+  .onu-signal-row > button { grid-column: 1 / -1; }
+  .onu-power strong { font-size: 16px; }
+  .onu-service-overview { grid-template-columns: 1fr; }
+  .onu-label { display: grid; gap: 2px; }
+  .onu-info-grid, .onu-equipment { grid-template-columns: 1fr; gap: 12px; }
+  .onu-tr069 { border-left: 0; border-top: 1px solid #edf2f7; padding: 16px 0 0; margin-top: 4px; }
+  .onu-data > div { grid-template-columns: minmax(90px, .8fr) minmax(0, 1.2fr); gap: 10px; }
+  .onu-technical { margin-top: 4px; }
+  .onu-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .onu-button, .onu-close { min-height: 44px; }
+  .onu-tr069-actions { display: grid; }
+  .onu-footer { padding: 10px 16px; }
+}
+</style>
