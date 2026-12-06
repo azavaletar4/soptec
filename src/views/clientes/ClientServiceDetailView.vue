@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useOntEvidenceClock } from '@/composables/useOntEvidenceClock';
 import { enforceOntEvidence } from '@/lib/ontTelemetryEvidence';
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router';
@@ -318,6 +318,19 @@ onBeforeRouteLeave(() => {
   if (!isContractFormDirty.value) return true;
   return confirm(UNSAVED_CHANGES_MESSAGE);
 });
+
+// Recargar o cerrar la pestaña no pasa por el router: aviso nativo del
+// navegador (sin texto personalizado, los navegadores modernos lo ignoran).
+// Solo previene el cierre mientras isContractFormDirty sea cierto; deja de
+// bloquear en cuanto el formulario se guarda, se descarta (fillFormFromContract)
+// o el componente se desmonta (listener retirado explícitamente más abajo).
+function handleBeforeUnload(event: BeforeUnloadEvent) {
+  if (!isContractFormDirty.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+window.addEventListener('beforeunload', handleBeforeUnload);
+onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnload));
 
 // ---- Zona + Caja NAP: por servicio (Fase 38) ----
 const showNewZone = ref(false);

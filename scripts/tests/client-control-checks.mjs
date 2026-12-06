@@ -106,6 +106,12 @@ export async function runClientControlChecks({ c, evaluate, until, check, click,
       await focus('.client-preference summary'); await press('Enter','Enter',13);
       verify(await evaluate('document.querySelector(".client-preference details").open'),'Ayuda de cortesía accesible en móvil');
       await capture('390-cortesia-mas-informacion','.client-preference');
+      // Deja el borrador limpio (igual al valor guardado) antes de recargar: la
+      // siguiente llamada a open() navega de verdad y, con el borrador pendiente
+      // (protección de salida sin guardar), quedaría bloqueada por beforeunload.
+      // El motivo se limpia ANTES de desactivar cortesía: el campo se desmonta
+      // (v-if) en cuanto el interruptor vuelve a su valor guardado (false).
+      await fill('service-courtesy_reason',''); await focus(courtesy); await press(' ', 'Space',32);
     }
   }
   // El archivo y toda la subida permanecen en el transporte sintético.

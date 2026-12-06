@@ -20,6 +20,7 @@ try {
   await c('Page.enable');await c('Runtime.enable');await c('Network.enable');await c('Network.setBlockedURLs',{urls:['https://*','wss://*','*192.168.*','*10.15.*']});
   const evaluate=async expression=>{lastStep=expression;const r=await c('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const until=async expression=>{for(let i=0;i<130;i++){if(await evaluate(expression))return;await new Promise(r=>setTimeout(r,75));}console.error(await evaluate('JSON.stringify({body:document.body.innerText.slice(0,3500),calls:window.__clientLab?.calls,unknown:window.__clientLab?.unknown})'));throw Error('UI_TIMEOUT '+expression);};
+  const nextLoadEvent=()=>new Promise(resolve=>{const handler=e=>{const m=JSON.parse(e.data);if(m.method==='Page.loadEventFired'){ws.removeEventListener('message',handler);resolve();}};ws.addEventListener('message',handler);});
   const click=async label=>{check(await evaluate(`(()=>{const b=[...document.querySelectorAll('button,a')].find(b=>b.textContent.trim()===${JSON.stringify(label)});if(!b||b.disabled)return false;b.click();return true})()`),'Acción: '+label);await new Promise(r=>setTimeout(r,80));};
   const tab=async value=>{await evaluate(`document.getElementById('service-tab-${value}').click()`);await until(`!!document.getElementById('service-panel-${value}')`);};
   const fill=async(id,value)=>evaluate(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -100,10 +101,30 @@ try {
   check(true,'Confirmar la salida descarta el borrador tras advertir (ya no es silencioso)');
   await fill('service-monthly_fee','91');const dialogsBeforeTab=dialogs.length;await tab('ubicacion');await tab('datos');
   check(dialogs.length===dialogsBeforeTab&&await evaluate('document.getElementById("service-monthly_fee").value==="91"'),'Cambiar de pestaña con el mismo borrador nunca pide confirmación');
-  // Deja el borrador limpio (coincide con el valor guardado) antes de seguir con el resto
-  // de la prueba, por prolijidad: no afecta la protección, que solo aplica a la navegación
-  // del router de Vue (onBeforeRouteLeave), nunca a las recargas reales de página (open()).
-  await fill('service-monthly_fee','79');
+  // Hallazgo corregido: recargar o cerrar la pestaña con el borrador pendiente también
+  // advierte, vía beforeunload (no pasa por el router de Vue, así que onBeforeRouteLeave
+  // no basta). Se dispara con Page.reload real (misma mecánica que cerrar/recargar la
+  // pestaña real); el diálogo lo intercepta el mismo manejador genérico de la prueba.
+  const dialogsBeforeReload=dialogs.length;
+  await c('Page.reload',{});
+  await new Promise(r=>setTimeout(r,250));
+  check(dialogs.length===dialogsBeforeReload+1&&dialogs.at(-1).type==='beforeunload','Recargar con el borrador pendiente dispara el aviso nativo de salida (beforeunload)');
+  check(await evaluate('document.getElementById("service-monthly_fee").value==="91"&&!!document.querySelector(".client-tabs")'),'Cancelar la recarga (diálogo rechazado) conserva el borrador y la página sigue montada, sin recargar');
+  acceptNextDialog=true;
+  const reloadAccepted=nextLoadEvent();
+  await c('Page.reload',{});
+  await reloadAccepted;
+  await until('!!window.__clientLab?.router&&!!document.querySelector(".client-tabs")');
+  await tab('datos');await until('document.getElementById("service-monthly_fee").value==="79"');
+  check(true,'Confirmar la recarga (diálogo aceptado) descarta el borrador y recarga la página, sin bloquear la salida real');
+  // Formulario limpio (recién recargado, sin editar) no debe advertir al recargar de nuevo.
+  const dialogsBeforeCleanReload=dialogs.length;
+  const cleanReloaded=nextLoadEvent();
+  await c('Page.reload',{});
+  await cleanReloaded;
+  await until('!!window.__clientLab?.router&&!!document.querySelector(".client-tabs")');
+  check(dialogs.length===dialogsBeforeCleanReload,'Sin cambios sin guardar, recargar nunca pide confirmación');
+  await tab('datos');await until('document.getElementById("service-monthly_fee").value==="79"');
   for(const scenario of ['incomplete','courtesy','courtesy-reconciled','unreconciled','debt','courtesy-debt','unreconciled-debt']){
     await open(scenario);await tab('facturacion');await until('document.body.innerText.includes("Pendiente en facturas del contrato")&&!document.body.innerText.includes("Consultando estado financiero")');
     check(await evaluate('!document.body.innerText.includes("no se muestra deuda")&&!document.body.innerText.includes("Deuda pendiente S/ 0")'),'Presentación financiera coherente: '+scenario);
