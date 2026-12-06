@@ -43,6 +43,22 @@ def resolve_compose_files(containers):
  # PROPIA cadena debe ser IDENTICA a la calculada con la cadena fusionada.
  # Si cualquier archivo nuevo de un servicio alterara al otro, la
  # comparacion fallaria y se detiene -- nunca se adivina ni se ignora.
+ #
+ # Incidente real 2026-12-06 (release ONU, candidato 6898b0f):
+ # COMPOSE_MERGE_CROSS_CONTAMINATION_backend -- la cadena real de frontend
+ # seguia cargando release.override.json de releases viejas que tambien
+ # fijaban services.backend.image/environment (combinadas en su momento,
+ # Fase 24/26/28 de facturacion), pero backend fue reconstruido DESPUES
+ # por fuera de este script (docker compose up --build backend, sin
+ # override) -- su cadena real propia quedo en solo el compose base. Esos
+ # archivos viejos seguian siendo ciertos para frontend pero ya eran
+ # FALSOS para backend, y la fusion los traia de vuelta. No se tocó esta
+ # funcion ni se relajo la comparacion: se normalizo el label real de
+ # Docker del contenedor frontend (--force-recreate con la MISMA imagen,
+ # cadena minima base+override-propio-vigente; backend/caddy/mongo/
+ # genieacs verificados sin ningun cambio de Id/Image/StartedAt antes y
+ # despues) para que su cadena real deje de cargar archivos ajenos ya
+ # superados. Evidencia: deploy/onu-ui-20261205/compose-normalizacion.json.
  lists=[compose_file_list(c)for c in containers]
  common=[]
  for i in range(min(len(l)for l in lists)):

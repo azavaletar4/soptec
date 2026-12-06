@@ -1,0 +1,68 @@
+{
+  "incident": "COMPOSE_MERGE_CROSS_CONTAMINATION_backend",
+  "at": "2026-12-06T01:29:18.785642515Z",
+  "diagnosis": {
+    "rootCause": "El release.override.json mas reciente de frontend (commit 7da4978, entrega combinada en su momento) tambien fijaba services.backend.image/environment. Backend fue reconstruido despues por fuera de este script (docker compose up --build backend, sin ningun -f de override), asi que su cadena real (com.docker.compose.project.config_files) quedo en solo docker-compose.onprem.yml. Las 13 release.override.json de finance-fase24/26/28-scheduler-* (entre otras) seguian presentes SOLO en la cadena real de frontend y tambien fijaban backend.image/environment con valores viejos -- al fusionar ambas cadenas para calcular la linea base de un release frontend-only, esos archivos reaparecian y pisaban la imagen/entorno reales de backend.",
+    "evidenceBeforeNormalization": {
+      "backendOwnChain": ["/opt/smartrayco/docker-compose.onprem.yml"],
+      "frontendOwnChainFileCount": 39,
+      "frontendOwnChainIncludedBackendOnlyFiles": [
+        "/opt/smartrayco-staging/finance-fase24-scheduler-20261126/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-01/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-02/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-03/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-04/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-05/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-06/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-07/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-08/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-09/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-10/release.override.json",
+        "/opt/smartrayco-staging/finance-fase28-scheduler-wave1/release.override.json",
+        "/opt/smartrayco-staging/finance-fase28-scheduler-wave2/release.override.json"
+      ],
+      "latestFrontendOverrideAlsoSetBackend": "/opt/smartrayco-staging/frontend-consolidado-tr069-7da4978-55bb0888b1/release.override.json seteaba services.backend.image=smartrayco-backend-wifitrial:7da4978380eb, valor que ya NO coincide con el backend real (smartrayco-backend:latest, build directo sin override)."
+    },
+    "readOnlyVerificationBeforeWriting": {
+      "command": "docker compose -f docker-compose.onprem.yml -f <override-nuevo> config --format json, comparado contra docker compose -f docker-compose.onprem.yml config --format json",
+      "result": "OTHER_SERVICES_UNCHANGED_OK para backend/caddy/mongo/genieacs; resolved_frontend_image=smartrayco-frontend-consolidado:7da4978380eb (identico a la imagen real corriendo)"
+    }
+  },
+  "action": {
+    "description": "Re-creacion de UNICAMENTE el contenedor frontend con una cadena Compose minima y limpia (docker-compose.onprem.yml + override nuevo que fija exactamente la imagen YA corriendo), usando --force-recreate para resellar el label com.docker.compose.project.config_files sin cambiar imagen ni entorno. Ningun archivo de backend/finanzas tocado ni eliminado.",
+    "newOverrideFile": "/opt/smartrayco-staging/frontend-compose-normalize-20261206T0200Z/release.override.json",
+    "newOverrideContent": {"services": {"frontend": {"image": "smartrayco-frontend-consolidado:7da4978380eb"}}},
+    "command": "docker compose -p smartrayco --project-directory /opt/smartrayco -f docker-compose.onprem.yml -f <override-nuevo> up -d --no-deps --no-build --pull never --force-recreate frontend"
+  },
+  "verification": {
+    "frontend": {
+      "imageBefore": "sha256:7cf685ed99e5ca775034b8709306be60d7a03c039790f0d5b1ca5428c36f9259",
+      "imageAfter": "sha256:7cf685ed99e5ca775034b8709306be60d7a03c039790f0d5b1ca5428c36f9259",
+      "imageUnchanged": true,
+      "idBefore": "aeff7a04dab4eba5bc2ff2a50535e93bb584bb516a43993ce0fa745df5b00893",
+      "idAfter": "833027d261e4116d3a6c78295dc1370ff45648d897dfdfdf961ad271f1eae8eb",
+      "recreated": true,
+      "envHashUnchanged": true,
+      "configFilesBefore": "/opt/smartrayco/docker-compose.onprem.yml,<~38 archivos historicos, incluidos los 13 de finance y overrides de frontend superados>",
+      "configFilesAfter": "/opt/smartrayco/docker-compose.onprem.yml,/opt/smartrayco-staging/frontend-compose-normalize-20261206T0200Z/release.override.json"
+    },
+    "backend": {
+      "id": "465bf6bdfc8dacedefe3a444ea57558c232446be839c064147894bb2f18f33d1",
+      "idUnchanged": true,
+      "image": "sha256:75f6a66ed1632718b0fcfdcebf839458bd545e42ff887f61546059876e0ca662",
+      "imageUnchanged": true,
+      "startedAt": "2026-12-05T23:24:03.273822401Z",
+      "startedAtUnchanged": true,
+      "configFilesUnchanged": "/opt/smartrayco/docker-compose.onprem.yml (sin cambio)",
+      "financeAutoInvoiceContractIdsTouched": false
+    },
+    "caddy": {"idUnchanged": true, "imageUnchanged": true, "startedAtUnchanged": true},
+    "mongo": {"idUnchanged": true, "imageUnchanged": true, "startedAtUnchanged": true},
+    "genieacs": {"idUnchanged": true, "imageUnchanged": true, "startedAtUnchanged": true},
+    "health": "ok",
+    "servedManifestCommitUnchanged": "7da4978380eb9f09a6266ae86609e3938d7bcfa8"
+  },
+  "productionWrites": 1,
+  "productionWritesDescription": "1 recreate de frontend con la misma imagen (bookkeeping del label Compose). Cero cambios a backend, facturacion, Supabase, OLT, MikroTik o GenieACS.",
+  "nextStep": "Reintentar prepare/build/deploy/verify del release ONU (candidato 6898b0f) con scripts/frontend-consolidation-release.cjs sin modificar su logica de deteccion."
+}
