@@ -1,14 +1,15 @@
 import { createApp, h, nextTick } from 'vue';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import OntDetailModal from '../../src/views/olt/OntDetailModal.vue';
+import OntZoneEditModal from '../../src/views/olt/OntZoneEditModal.vue';
 import '../../src/style.css';
 // Mismo alias que el componente: una sola instancia del mock también en Windows.
-import { state, auth, calls, device, scenario, settleSignal } from '@/stores/olt';
+import { state, auth, calls, device, scenario, settleSignal, settleMetadata, catalogs } from '@/stores/olt';
 
 scenario();
 // Identificación visible solo en el laboratorio; no forma parte del componente.
 const previewStyle = document.createElement('style');
-previewStyle.textContent = '.onu-mock-banner{position:fixed;inset:0 0 auto;z-index:80;pointer-events:none;background:#0f172a;color:#e2e8f0;text-align:center;padding:4px 8px;font:11px/16px system-ui}body .onu-overlay.onu-overlay{padding-top:42px}body .onu-panel.onu-panel{max-height:calc(100dvh - 54px)}';
+previewStyle.textContent = '.onu-mock-banner{position:fixed;inset:0 0 auto;z-index:80;pointer-events:none;background:#0f172a;color:#e2e8f0;text-align:center;padding:4px 8px;font:11px/16px system-ui}body .onu-overlay.onu-overlay,body .onu-edit-overlay.onu-edit-overlay{padding-top:42px}body .onu-panel.onu-panel,body .onu-edit-panel.onu-edit-panel{max-height:calc(100dvh - 54px)}';
 document.head.append(previewStyle);
 const router = createRouter({ history: createMemoryHistory(), routes: [
   { path: '/', component: { render: () => null } },
@@ -26,14 +27,18 @@ const App = { render() { return h('main', { style: 'padding:24px;background:#eef
   h('button', { id: 'opener', class: 'btn-primary', style: 'margin-top:16px;', onClick: () => { state.open = true; } }, 'Abrir ficha ONU'),
   state.open ? h(OntDetailModal, { ont: state.ont, device, zoneName: state.scenario === 'vacia' ? null : 'PON 5 · Zona Norte',
     onClose: () => { state.open = false; },
-    onEditZone: ont => { calls.push({ method: 'editZone', id: ont.id }); },
+    onEditZone: ont => { calls.push({ method: 'editZone', id: ont.id }); state.open = false; state.editing = true; },
     onOpenTr069: ont => { calls.push({ method: 'openTr069', id: ont.id }); },
     onLink: ont => { calls.push({ method: 'link', id: ont.id }); },
   }) : null,
+  state.editing ? h(OntZoneEditModal, { ont: state.ont, deviceId: device.id,
+    onClose: () => { state.editing = false; }, onSaved: () => { calls.push({ method: 'saved' }); state.editing = false; },
+  }) : null,
 ]); } };
 createApp(App).use(router).mount('#app');
-window.harness = { state, auth, calls, scenario, settleSignal, nextTick, router, async show(name, role = 'ADMIN') { state.open = false; await nextTick(); auth.role = role; scenario(name); document.querySelector('#opener').focus(); state.open = true; await nextTick(); } };
+window.harness = { state, auth, calls, scenario, settleSignal, settleMetadata, catalogs, nextTick, router, async show(name, role = 'ADMIN') { state.editing = false; state.open = false; await nextTick(); auth.role = role; scenario(name); document.querySelector('#opener').focus(); state.open = true; await nextTick(); } };
 router.isReady().then(async () => {
   await window.harness.show('guardada');
+  if (new URLSearchParams(location.search).get('view') === 'edit') { state.open = false; state.editing = true; await nextTick(); }
   window.ready = true;
 });

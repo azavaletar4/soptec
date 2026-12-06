@@ -172,6 +172,8 @@ try {
   await show('guardada'); await evaluate('harness.calls.length=0');
   await click('Editar información');
   check(await evaluate('harness.calls.some(c=>c.method==="editZone"&&c.id==="onu-synthetic")'), 'Editar conserva evento y equipo');
+  check(await evaluate('document.querySelector(".onu-edit-panel")!==null && !document.querySelector(".onu-panel")'), 'Editar abre el componente real sin superponer fichas');
+  await show('guardada');
   await click('Ver configuración'); await until('document.querySelector(".onu-config")!==null');
   check(await evaluate('harness.calls.filter(c=>c.method==="fetchRunningConfig").length===1'), 'Configuración solo consulta al pulsar');
   await click('Ocultar configuración'); await click('Ver configuración');

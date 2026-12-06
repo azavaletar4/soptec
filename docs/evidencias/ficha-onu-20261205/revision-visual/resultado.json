@@ -72,6 +72,7 @@
     "Comprobación manual conserva acceso TR-069",
     "Administración emite equipo correcto",
     "Editar conserva evento y equipo",
+    "Editar abre el componente real sin superponer fichas",
     "Configuración solo consulta al pulsar",
     "Reapertura conserva configuración cargada",
     "Error de configuración conservado",

@@ -15,7 +15,7 @@ export function fixtureConfig() {
     resolveId(id) { if (id === mockId) return mockId; },
     load(id) { if (id === mockId) return readFileSync(mocks, 'utf8'); },
   }],
-    resolve: { alias: [ { find: '@/stores/olt', replacement: mockId }, { find: '@/stores/auth', replacement: mockId }, { find: '@', replacement: resolve(root, 'src') } ] },
+    resolve: { alias: [ { find: '@/stores/olt', replacement: mockId }, { find: '@/stores/auth', replacement: mockId }, { find: '@/stores/catalogs', replacement: mockId }, { find: '@', replacement: resolve(root, 'src') } ] },
     server: { host: '127.0.0.1', port: 5188, strictPort: true, proxy: {} },
   };
 }

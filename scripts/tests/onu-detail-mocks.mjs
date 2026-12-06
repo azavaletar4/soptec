@@ -2,10 +2,12 @@ import { reactive } from 'vue';
 
 export const calls = [];
 export const auth = reactive({ role: 'ADMIN' });
-export const state = reactive({ ont: null, open: false, scenario: 'guardada', signalMode: 'success', configMode: 'success', clock: Date.parse('2026-12-05T20:00:00Z') });
+export const state = reactive({ ont: null, open: false, editing: false, scenario: 'guardada', signalMode: 'success', configMode: 'success', metadataMode: 'success', zoneMode: 'success', clock: Date.parse('2026-12-05T20:00:00Z') });
 Date.now = () => state.clock;
 let resolveSignal;
 let rejectSignal;
+let resolveMetadata;
+let rejectMetadata;
 export const device = { id: 'olt-synthetic', name: 'RAYCO · OLT de demostración', brand: 'zte' };
 export function scenario(name = 'guardada') {
   state.scenario = name;
@@ -39,7 +41,7 @@ export function scenario(name = 'guardada') {
   if (name === 'desconectada') state.ont.status = 'offline';
   if (name === 'deshabilitada') state.ont.admin_state = 'disable';
   if (name === 'vacia') {
-    for (const key of ['client_id', 'contract_id', 'clients', 'service_contracts', 'onu_type', 'vlan', 'splitter', 'splitter_port', 'tcont_profile', 'traffic_profile', 'description', 'telemetry']) state.ont[key] = null;
+    for (const key of ['client_id', 'contract_id', 'clients', 'service_contracts', 'zone_id', 'onu_type', 'vlan', 'splitter', 'splitter_port', 'tcont_profile', 'traffic_profile', 'description', 'telemetry']) state.ont[key] = null;
     state.ont.status = 'unknown';
   }
   if (name === 'larga') {
@@ -60,7 +62,31 @@ export function settleSignal(error = false) {
   if (error) rejectSignal?.(Error('No se pudo consultar la señal. Intenta nuevamente.'));
   else resolveSignal?.();
 }
+export function settleMetadata(error = false) {
+  if (error) rejectMetadata?.(Error('No se pudo guardar la información. Intenta nuevamente.'));
+  else resolveMetadata?.();
+}
+export const catalogs = reactive({ zones: [
+  { id: 'zone-synthetic', name: 'PON 5 · Zona Norte' },
+  { id: 'zone-synthetic-south', name: 'PON 6 · Zona Sur' },
+],
+  async fetchZones() { calls.push({ method: 'fetchZones' }); },
+  async createZone(name) {
+    calls.push({ method: 'createZone', name });
+    if (state.zoneMode === 'error') throw Error('No se pudo crear la zona de demostración');
+    const zone = { id: 'zone-synthetic-new', name };
+    catalogs.zones.push(zone);
+    return zone;
+  },
+});
 export const olt = {
+  async updateOntMeta(deviceId, ontId, payload) {
+    calls.push({ method: 'updateOntMeta', deviceId, ontId, payload: { ...payload } });
+    if (state.metadataMode === 'pending') await new Promise((resolve, reject) => { resolveMetadata = resolve; rejectMetadata = reject; });
+    if (state.metadataMode === 'error') throw Error('No se pudo guardar la información. Intenta nuevamente.');
+    Object.assign(state.ont, payload);
+    return state.ont;
+  },
   async getSignal(...args) {
     calls.push({ method: 'getSignal', args });
     if (state.signalMode === 'pending') await new Promise((resolve, reject) => { resolveSignal = resolve; rejectSignal = reject; });
@@ -78,3 +104,4 @@ export const olt = {
 };
 export const useOltStore = () => olt;
 export const useAuthStore = () => auth;
+export const useCatalogsStore = () => catalogs;
