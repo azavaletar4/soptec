@@ -17,7 +17,7 @@ import { deriveContractFinanceStatus, deriveGraceEndDate, type ContractFinanceSt
 // PaymentReceipt/MixedPaymentReceipt de /facturacion) — nunca un segundo
 // sistema. Cada contrato se evalúa de forma independiente: nunca mezcla
 // deuda/saldo de otro servicio del mismo cliente.
-const props = defineProps<{ contract: ServiceContract; invoices: Invoice[]; saldoAFavor: number }>();
+const props = defineProps<{ contract: ServiceContract; invoices: Invoice[]; saldoAFavor: number; loadingInvoices?: boolean; invoicesError?: string | null }>();
 const emit = defineEmits<{ changed: [] }>();
 const router = useRouter();
 const store = useInvoicesStore();
@@ -91,7 +91,8 @@ const autoBilled = computed(() => props.invoices.some((i) => i.finance_origin ==
 // en load()).
 type Status = 'cargando' | 'error' | ContractFinanceStatus;
 const status = computed<Status>(() => {
-  if (loading.value) return 'cargando';
+  if (loading.value || props.loadingInvoices) return 'cargando';
+  if (props.invoicesError) return 'error';
   if (cycleError.value || !cycle.value) return 'error';
   const c = cycle.value;
   return deriveContractFinanceStatus(
@@ -174,15 +175,15 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
     </div>
     <p v-if="status === 'cargando'" class="text-sm text-slate-500 mb-3">Cargando resumen financiero…</p>
     <p v-if="status === 'error'" class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-3 flex items-center justify-between gap-3">
-      <span>No se pudo consultar el estado financiero de este contrato (mensualidad, modalidad, cobertura, gracia). {{ cycleError }} La deuda y el cobro de abajo siguen disponibles con los datos ya cargados.</span>
-      <button type="button" class="btn-ghost shrink-0" @click="load">Reintentar</button>
+      <span>No se pudo consultar el estado financiero de este contrato (mensualidad, modalidad, cobertura, gracia). {{ cycleError || invoicesError }} Los importes de abajo requieren que las facturas se hayan podido consultar.</span>
+      <button type="button" class="btn-ghost shrink-0" @click="invoicesError ? emit('changed') : load()">Reintentar</button>
     </p>
     <template v-if="cycle">
       <p v-if="!cycle.reconciled" class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
-        Este contrato todavía no está conciliado — no se muestra deuda, cobertura ni próxima mensualidad porque no hay evidencia financiera confiable. Se evita mostrar "deuda S/ 0" para no sugerir que está al día.
+        Este contrato todavía no está conciliado. La cobertura, la próxima mensualidad y la deuda total no están confirmadas. El importe de abajo corresponde únicamente a las facturas registradas; no incluye saldos históricos sin conciliar.
       </p>
       <p v-if="cycle.isCourtesy" class="text-sm text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 mb-3">
-        Servicio de cortesía{{ cycle.courtesyReason ? ' — ' + cycle.courtesyReason : '' }}. Nunca genera deuda ni factura automática.
+        Servicio de cortesía{{ cycle.courtesyReason ? ' — ' + cycle.courtesyReason : '' }}. La cortesía no genera nuevos cargos ni facturas automáticas. Los importes ya registrados se consultan por separado.
       </p>
       <div v-if="cycle.reconciled" class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr))">
         <div class="surface p-3"><div class="text-xs text-slate-500">Mensualidad vigente</div><div class="text-lg font-semibold">{{ formatPen(cycle.monthlyFee) }}</div></div>
@@ -202,8 +203,8 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
          cargadas por la ficha (prop invoices/saldoAFavor) — disponibles
          SIEMPRE, incluso si la consulta de ciclo de arriba falló. -->
     <div class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr))">
-      <div class="surface p-3" :class="{ 'ring-1 ring-red-300': deudaPendienteCents > 0 }"><div class="text-xs text-slate-500">Deuda pendiente</div><div class="text-lg font-semibold" :class="deudaPendienteCents > 0 ? 'text-red-600' : ''">{{ formatPen(penDecimal(deudaPendienteCents)) }}</div></div>
-      <div class="surface p-3"><div class="text-xs text-slate-500">Saldo a favor (cliente)</div><div class="text-sm font-medium">{{ formatPen(saldoAFavor) }}</div></div>
+      <div class="surface p-3" :class="{ 'ring-1 ring-red-300': deudaPendienteCents > 0 }"><div class="text-xs text-slate-500">Pendiente en facturas del contrato</div><div class="text-lg font-semibold" :class="deudaPendienteCents > 0 ? 'text-red-600' : ''">{{ invoicesError ? 'No disponible' : loadingInvoices ? 'Cargando…' : formatPen(penDecimal(deudaPendienteCents)) }}</div><p class="text-xs text-slate-500 mt-1">{{ invoicesError ? 'No se pudieron consultar las facturas. No se presume un importe cero.' : loadingInvoices ? 'Consultando facturas registradas.' : 'Solo facturas registradas. No certifica la deuda total ni que el servicio esté al día.' }}</p></div>
+      <div class="surface p-3"><div class="text-xs text-slate-500">Saldo a favor global · cliente</div><div class="text-sm font-medium">{{ formatPen(saldoAFavor) }}</div></div>
     </div>
     <div class="flex gap-2 mb-4">
       <button v-if="canAdmin && pendingInvoices.length" type="button" class="btn-primary" @click="openPayment">Registrar pago</button>

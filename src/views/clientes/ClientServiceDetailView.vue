@@ -4,6 +4,8 @@ import { useOntEvidenceClock } from '@/composables/useOntEvidenceClock';
 import { enforceOntEvidence } from '@/lib/ontTelemetryEvidence';
 import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
+import ClientIdentityHeader from '@/components/clientes/ClientIdentityHeader.vue';
+import '@/components/clientes/clientDetail.css';
 import ClientSectionCard from '@/components/clientes/ClientSectionCard.vue';
 import ContractFinanceSummary from '@/components/clientes/ContractFinanceSummary.vue';
 import RecoveryModal from '@/components/inventario/RecoveryModal.vue';
@@ -39,7 +41,6 @@ import {
   type ContractPriority,
   type ContractStatus,
   type DescuentoCompensacion,
-  type DocumentType,
   type EquipmentPhotoType,
   type Invoice,
   type InventoryUnit,
@@ -120,11 +121,6 @@ const client = computed(() => clientsStore.clients.find((c) => c.id === clientId
 const contract = ref<ServiceContract | null>(null);
 const loadingContract = ref(true);
 
-const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
-  cedula: 'DNI',
-  ruc: 'RUC',
-  pasaporte: 'Pasaporte',
-};
 
 const STATUS_LABEL: Record<ContractStatus, string> = COMMERCIAL_STATUS_LABEL;
 const STATUS_CLASS: Record<ContractStatus, string> = COMMERCIAL_STATUS_CLASS;
@@ -133,11 +129,6 @@ const PRIORITY_LABEL: Record<ContractPriority, string> = {
   high: 'Alta',
   medium: 'Media',
   low: 'Baja',
-};
-const PRIORITY_CLASS: Record<ContractPriority, string> = {
-  high: 'bg-red-500/15 text-red-600',
-  medium: 'bg-amber-500/15 text-amber-700',
-  low: 'bg-slate-500/15 text-slate-600',
 };
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
   cash: 'Efectivo',
@@ -199,6 +190,13 @@ const TABS: { value: Tab; label: string }[] = [
 // (fotos del censo) en vez de tener que buscar la pestaña a mano.
 const initialTab = TABS.find((t) => t.value === route.query.tab)?.value ?? 'resumen';
 const activeTab = ref<Tab>(initialTab);
+function onTabKeydown(event: KeyboardEvent, tab: Tab) {
+  const index = TABS.findIndex(t => t.value === tab);
+  const target = event.key === 'ArrowRight' ? (index + 1) % TABS.length : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : -1;
+  if (target < 0) return;
+  event.preventDefault(); activeTab.value = TABS[target].value;
+  document.getElementById('service-tab-' + activeTab.value)?.focus();
+}
 
 // ---- Tab General + Ubicación: un solo formulario, un solo guardado ----
 const savingContract = ref(false);
@@ -286,11 +284,11 @@ function fillFormFromContract(c: ServiceContract) {
     mikrotik_device_id: c.mikrotik_device_id ?? '',
     pppoe_username: c.pppoe_username ?? '',
     mikrotik_profile: c.mikrotik_profile ?? '',
-    installation_address: c.installation_address ?? client.value?.address ?? '',
+    installation_address: c.installation_address ?? '',
     installation_reference: c.installation_reference ?? '',
-    latitude: c.latitude ?? client.value?.latitude ?? null,
-    longitude: c.longitude ?? client.value?.longitude ?? null,
-    zone_id: c.zone_id ?? client.value?.zone_id ?? '',
+    latitude: c.latitude ?? null,
+    longitude: c.longitude ?? null,
+    zone_id: c.zone_id ?? '',
   };
   napId.value = findContractNapId(c.id);
   loadSecretsForModal(contractForm.value.mikrotik_device_id);
@@ -1219,6 +1217,7 @@ async function loadTickets() {
 // ---- Facturas de esta línea ----
 const invoices = ref<Invoice[]>([]);
 const loadingInvoices = ref(true);
+const invoicesError = ref<string | null>(null);
 const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   pending: 'Pendiente',
   paid: 'Pagada',
@@ -1234,8 +1233,15 @@ const INVOICE_STATUS_CLASS: Record<InvoiceStatus, string> = {
 
 async function loadInvoices() {
   loadingInvoices.value = true;
-  invoices.value = await invoicesStore.fetchInvoicesByContract(contractId.value);
-  loadingInvoices.value = false;
+  invoicesError.value = null;
+  try {
+    invoices.value = await invoicesStore.fetchInvoicesByContract(contractId.value);
+  } catch (e) {
+    invoices.value = [];
+    invoicesError.value = getErrorMessage(e, 'No se pudieron consultar las facturas de este contrato');
+  } finally {
+    loadingInvoices.value = false;
+  }
 }
 
 // ---- Pago adelantado (3+1) — ya contextualizado a este contrato ----
@@ -1530,30 +1536,18 @@ onMounted(async () => {
 </script>
 
 <template>
-  <component :is="embedded ? 'div' : AppLayout">
-    <router-link
-      v-if="!embedded"
-      :to="`/clientes/${clientId}`"
-      class="text-sm text-slate-600 hover:text-slate-900 mb-2 inline-block"
-    >
-      ← {{ client?.first_name }} {{ client?.last_name }}
-      <span v-if="client">· {{ DOCUMENT_TYPE_LABEL[client.document_type] }} {{ client.document_number }}</span>
-      · otros servicios
-    </router-link>
+  <component :is="embedded ? 'div' : AppLayout" class="client-workspace">
+    <template v-if="!embedded">
+      <router-link :to="`/clientes/${clientId}`" class="client-back">← Servicios del cliente</router-link>
+      <ClientIdentityHeader v-if="client" :client="client" compact />
+    </template>
 
     <p v-if="loadingContract" class="text-slate-500">Cargando...</p>
     <div v-else-if="!contract" class="text-slate-500">Servicio no encontrado.</div>
     <template v-else>
-      <div class="flex flex-wrap items-start justify-between gap-3 mb-6">
-        <div>
-          <h2 class="font-mono" :class="embedded ? 'text-sm text-slate-500' : 'text-2xl font-semibold'">{{ contract.contract_number }}</h2>
-          <p class="text-slate-600 text-sm mt-1">
-            {{ contract.installation_address || 'Sin dirección registrada' }}
-            <span v-if="contract.installation_reference"> · {{ contract.installation_reference }}</span>
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="badge" :class="STATUS_CLASS[contract.status]">{{ STATUS_LABEL[contract.status] }}</span>
+      <section class="client-service-banner" aria-label="Servicio seleccionado">
+        <div><p class="client-eyebrow">Servicio seleccionado · {{ contract.contract_number }}</p><h2>{{ contract.installation_address || 'Sin dirección de instalación' }}</h2><p>{{ contract.plans?.name || 'Sin plan registrado' }} · S/ {{ Number(contract.monthly_fee).toFixed(2) }} al mes <span v-if="contract.client_code">· {{ contract.client_code }}</span></p></div>
+        <div class="client-service-actions"><div class="client-service-status"><span>Estado del servicio</span><span class="badge" :class="STATUS_CLASS[contract.status]">{{ STATUS_LABEL[contract.status] }}</span></div>
           <button
             v-if="canCancelUnfulfilled && contract.status !== 'cancelled'"
             type="button"
@@ -1565,175 +1559,88 @@ onMounted(async () => {
           <button v-if="canDeleteContracts" type="button" class="text-xs text-red-500/80 hover:text-red-600" @click="handleDeleteContract">
             Eliminar
           </button>
-        </div>
-      </div>
 
-      <nav class="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto">
+        </div>
+      </section>
+
+      <nav class="client-tabs" role="tablist" aria-label="Pestañas del servicio">
         <button
           v-for="tab in TABS"
           :key="tab.value"
           type="button"
-          class="px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap"
-          :class="
-            activeTab === tab.value
-              ? 'border-sky-500 text-sky-600 font-medium'
-              : 'border-transparent text-slate-500 hover:text-slate-700'
-          "
+          :id="'service-tab-' + tab.value" role="tab" :aria-selected="activeTab === tab.value" :aria-controls="'service-panel-' + tab.value" :tabindex="activeTab === tab.value ? 0 : -1" @keydown="onTabKeydown($event, tab.value)"
           @click="activeTab = tab.value"
         >
           {{ tab.label }}
         </button>
       </nav>
 
+      <!-- Barra de guardado (Datos del servicio / Ubicación comparten el mismo contractForm) -->
+      <div
+        v-if="activeTab === 'datos' || activeTab === 'ubicacion'"
+        class="client-save"
+      >
+        <p v-if="contractError" class="text-sm text-red-600">{{ contractError }}</p>
+        <p v-else class="text-xs text-slate-400">Los cambios se guardan para todo el servicio (no solo esta pestaña).</p>
+        <button type="button" :disabled="savingContract" class="btn-primary shrink-0" @click="handleSaveContract">
+          {{ savingContract ? 'Guardando...' : 'Guardar cambios' }}
+        </button>
+      </div>
+
+      <section :id="'service-panel-' + activeTab" role="tabpanel" :aria-labelledby="'service-tab-' + activeTab" tabindex="0">
       <!-- ---- Resumen ---- -->
       <div v-if="activeTab === 'resumen'">
-        <ClientSectionCard title="Datos del servicio" icon="🛠️">
-          <template #actions>
-            <button type="button" class="text-xs text-sky-700 hover:underline" @click="activeTab = 'datos'">Editar</button>
-          </template>
-          <div class="grid gap-4 text-sm" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))">
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Estado</div>
-              <span class="badge" :class="STATUS_CLASS[contract.status]">{{ STATUS_LABEL[contract.status] }}</span>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Prioridad</div>
-              <span class="badge" :class="PRIORITY_CLASS[contract.priority]">{{ PRIORITY_LABEL[contract.priority] }}</span>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Plan</div>
-              <div class="font-medium">{{ contract.plans?.name || 'Sin plan' }}</div>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Mensualidad</div>
-              <div class="font-medium">S/ {{ Number(contract.monthly_fee).toFixed(2) }}</div>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Método de pago</div>
-              <div class="font-medium">{{ contract.payment_method ? (PAYMENT_METHOD_LABEL[contract.payment_method] ?? contract.payment_method) : '—' }}</div>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">Código de cliente</div>
-              <div class="font-mono">{{ contract.client_code || '—' }}</div>
-            </div>
-            <div>
-              <div class="text-xs text-slate-500 mb-1">IPTV</div>
-              <div :class="contract.xui_line_id ? 'text-emerald-600 font-mono' : 'text-slate-400'">{{ contract.xui_username || 'Sin vincular' }}</div>
-            </div>
-          </div>
-        </ClientSectionCard>
-
-        <ClientSectionCard title="Ubicación" icon="📍">
-          <template #actions>
-            <button type="button" class="text-xs text-sky-700 hover:underline" @click="activeTab = 'ubicacion'">Editar</button>
-          </template>
-          <p class="text-sm">
-            {{ contract.installation_address || 'Sin dirección registrada' }}
-            <span v-if="contract.installation_reference"> · {{ contract.installation_reference }}</span>
-          </p>
-        </ClientSectionCard>
+        <div class="client-summary-grid">
+          <ClientSectionCard title="Condiciones del servicio" subtitle="Información comercial del contrato seleccionado">
+            <template #actions><button class="client-link" @click="activeTab = 'datos'">Ver datos →</button></template>
+            <dl class="client-summary-data"><div><dt>Plan comercial</dt><dd>{{ contract.plans?.name || 'Sin plan registrado' }}</dd></div><div><dt>Mensualidad</dt><dd>S/ {{ Number(contract.monthly_fee).toFixed(2) }}</dd></div><div><dt>Prioridad</dt><dd>{{ PRIORITY_LABEL[contract.priority] }}</dd></div><div><dt>Método de pago</dt><dd>{{ contract.payment_method ? (PAYMENT_METHOD_LABEL[contract.payment_method] ?? contract.payment_method) : 'Sin registrar' }}</dd></div></dl>
+          </ClientSectionCard>
+          <ClientSectionCard title="Ubicación de instalación" subtitle="Dirección propia de este servicio">
+            <template #actions><button class="client-link" @click="activeTab = 'ubicacion'">Ver ubicación →</button></template>
+            <p class="text-sm font-medium mb-2">{{ contract.installation_address || 'Sin dirección de instalación' }}</p><p class="text-sm text-slate-500">{{ contract.installation_reference || 'Sin referencia registrada' }}</p><p class="text-sm text-slate-500 mt-3">{{ contract.zones?.name || 'Sin zona asignada' }}</p>
+          </ClientSectionCard>
+          <ClientSectionCard title="Equipos vinculados" subtitle="Equipos asignados exclusivamente a este contrato">
+            <template #actions><button class="client-link" @click="activeTab = 'datos'">Ver equipos →</button></template>
+            <p v-if="loadingOnts || loadingUnits" class="text-sm text-slate-500">Cargando equipos…</p>
+            <template v-else><p v-for="ont in contractOnts" :key="ont.id" class="text-sm mb-2"><strong class="font-mono">{{ ont.serial }}</strong> · {{ ontPlanName(ont) || 'Plan OLT sin identificar' }}</p><p v-for="unit in contractUnits" :key="unit.id" class="text-sm mb-2">{{ unit.product?.name || 'Equipo' }} · {{ unit.serial_number || unit.mac_address || 'Sin serie' }}</p><p v-if="!contractOnts.length && !contractUnits.length" class="text-sm text-slate-500">Sin equipos vinculados disponibles.</p></template>
+          </ClientSectionCard>
+          <ClientSectionCard title="Facturación del contrato" subtitle="El estado administrativo no confirma conexión ni ausencia de deuda">
+            <template #actions><button class="client-link" @click="activeTab = 'facturacion'">Ver facturación →</button></template>
+            <p class="text-sm mb-2">{{ contract.is_courtesy ? 'Servicio de cortesía' : contract.finance_reconciled_at ? 'Apertura financiera registrada' : 'Pendiente de conciliación financiera' }}</p>
+            <p class="text-sm text-slate-500">{{ invoicesError ? 'Facturas no disponibles.' : loadingInvoices ? 'Cargando facturas…' : invoices.length + ' facturas registradas en este contrato.' }} Consulta deuda, cobertura y pagos en Facturación.</p>
+          </ClientSectionCard>
+        </div>
+        <div class="client-summary-links"><button class="client-link" @click="activeTab = 'fotos'">Ver fotos de instalación →</button><button class="client-link" @click="activeTab = 'soporte'">Ver soporte del servicio →</button></div>
       </div>
 
       <!-- ---- Datos del servicio ---- -->
       <div v-if="activeTab === 'datos'">
-      <ClientSectionCard title="Datos generales" icon="⚙️">
-      <div class="max-w-lg">
+      <ClientSectionCard title="Datos del servicio" subtitle="Condiciones y conectividad del contrato seleccionado">
+      <div class="client-form-grid">
+        <div class="client-form-group"><h4>Condiciones del servicio</h4>
         <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Prioridad</label>
-          <select v-model="contractForm.priority" class="field-input">
+          <label for="service-priority" class="block text-xs text-slate-600 mb-1">Prioridad</label>
+          <select id="service-priority" v-model="contractForm.priority" class="field-input">
             <option v-for="(label, value) in PRIORITY_LABEL" :key="value" :value="value">{{ label }}</option>
           </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">Router MikroTik</label>
-            <select v-model="contractForm.mikrotik_device_id" class="field-input" @change="onMikrotikDeviceChange">
-              <option value="">Sin vincular</option>
-              <option v-for="d in pppoeAdminMikrotikDevices" :key="d.id" :value="d.id">{{ d.name }}</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">Usuario PPPoE</label>
-            <select
-              v-model="contractForm.pppoe_username"
-              :disabled="!contractForm.mikrotik_device_id || loadingSecrets"
-              class="field-input disabled:opacity-60"
-            >
-              <option value="">{{ loadingSecrets ? 'Cargando...' : 'Sin vincular' }}</option>
-              <option v-for="s in availableSecrets" :key="s['.id']" :value="s.name">{{ s.name }}</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="mb-4">
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs text-slate-600">Perfil PPPoE (MikroTik)</label>
-            <button
-              v-if="contractForm.mikrotik_device_id"
-              type="button"
-              class="text-xs text-sky-700 hover:underline whitespace-nowrap"
-              :disabled="loadingProfiles"
-              @click="loadPppProfilesForModal(contractForm.mikrotik_device_id)"
-            >
-              {{ loadingProfiles ? 'Sincronizando...' : 'Sincronizar perfiles' }}
-            </button>
-          </div>
-          <input
-            v-model="contractForm.mikrotik_profile"
-            list="contract-mikrotik-profile-options"
-            :disabled="!contractForm.mikrotik_device_id"
-            class="field-input disabled:opacity-60"
-            placeholder="Nombre del profile en RouterOS"
-          />
-          <datalist id="contract-mikrotik-profile-options">
-            <option v-for="name in profileNames" :key="name" :value="name" />
-          </datalist>
-          <p class="text-xs text-slate-500 mt-1">
-            Solo cambia el profile PPPoE en MikroTik (el ancho de banda del cliente se controla desde la OLT).
-          </p>
-          <p v-if="profilesError" class="text-xs text-amber-700 mt-1">{{ profilesError }} — puedes escribir el nombre manualmente.</p>
-        </div>
-
-        <div
-          class="mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3"
-          :class="contract.xui_line_id ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'"
-        >
-          <div class="flex items-center gap-3">
-            <span
-              class="w-11 h-11 rounded-full flex items-center justify-center text-2xl shrink-0"
-              :class="contract.xui_line_id ? 'bg-emerald-500/15 text-emerald-700' : 'bg-slate-300/50 text-slate-500'"
-            >
-              📺
-            </span>
-            <div>
-              <div class="text-sm font-semibold" :class="contract.xui_line_id ? 'text-emerald-700' : 'text-slate-500'">IPTV</div>
-              <div class="text-sm" :class="contract.xui_line_id ? 'text-slate-700 font-mono' : 'text-slate-400'">
-                {{ contract.xui_username || 'Sin vincular' }}
-              </div>
-            </div>
-          </div>
-          <button type="button" class="btn-secondary text-xs whitespace-nowrap" @click="openIptvModal">
-            {{ contract.xui_line_id ? 'Gestionar' : 'Vincular' }}
-          </button>
-        </div>
-
         <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Código de cliente (de este servicio)</label>
-          <input v-model="contractForm.client_code" placeholder="Ej. CL-0001" class="field-input" />
+          <label for="service-client_code" class="block text-xs text-slate-600 mb-1">Código de cliente (de este servicio)</label>
+          <input id="service-client_code" v-model="contractForm.client_code" placeholder="Ej. CL-0001" class="field-input" />
           <p class="text-xs text-slate-400 mt-1">Un mismo titular puede tener varios servicios, cada uno con su propio código.</p>
         </div>
 
         <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Estado</label>
-          <select v-model="contractForm.status" class="field-input" :disabled="savingContract" @change="handleContractStatusSelection">
+          <label for="service-status" class="block text-xs text-slate-600 mb-1">Estado del servicio</label>
+          <select id="service-status" v-model="contractForm.status" class="field-input" :disabled="savingContract" @change="handleContractStatusSelection">
             <option v-for="(label, value) in STATUS_LABEL" :key="value" :value="value" :disabled="value === 'cancelled' && !inventoryAdmin">{{ label }}</option>
           </select>
         </div>
 
         <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Plan</label>
-          <select v-model="contractForm.plan_id" required class="field-input" @change="onPlanChange">
+          <label for="service-plan_id" class="block text-xs text-slate-600 mb-1">Plan comercial</label>
+          <select id="service-plan_id" v-model="contractForm.plan_id" required class="field-input" @change="onPlanChange">
             <option value="" disabled>Selecciona un plan</option>
             <option v-for="p in catalogs.plans" :key="p.id" :value="p.id">
               {{ p.name }} — ↓{{ p.download_speed }}/↑{{ p.upload_speed }} Mbps — S/ {{ Number(p.price).toFixed(2) }}
@@ -1743,12 +1650,12 @@ onMounted(async () => {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Mensualidad (S/)</label>
-            <input v-model.number="contractForm.monthly_fee" type="number" step="0.01" min="0" required class="field-input" />
+            <label for="service-monthly_fee" class="block text-xs text-slate-600 mb-1">Mensualidad (S/)</label>
+            <input id="service-monthly_fee" v-model.number="contractForm.monthly_fee" type="number" step="0.01" min="0" required class="field-input" />
           </div>
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Fecha de emisión (día del mes)</label>
-            <input v-model.number="contractForm.billing_day" type="number" min="1" max="31" required class="field-input" />
+            <label for="service-billing_day" class="block text-xs text-slate-600 mb-1">Fecha de emisión (día del mes)</label>
+            <input id="service-billing_day" v-model.number="contractForm.billing_day" type="number" min="1" max="31" required class="field-input" />
             <p class="text-[11px] text-slate-400 mt-1">
               En meses más cortos (ej. febrero) se emite el último día del mes.
             </p>
@@ -1775,8 +1682,8 @@ onMounted(async () => {
         </div>
 
         <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Metodo de pago</label>
-          <select v-model="contractForm.payment_method" class="field-input">
+          <label for="service-payment_method" class="block text-xs text-slate-600 mb-1">Metodo de pago</label>
+          <select id="service-payment_method" v-model="contractForm.payment_method" class="field-input">
             <option value="cash">Efectivo</option>
             <option value="transfer">Transferencia</option>
             <option value="card">Tarjeta</option>
@@ -1793,8 +1700,8 @@ onMounted(async () => {
             servicio quedan como "Exonerada" (S/ 0.00), sin pasar por "Registrar pago".
           </p>
           <div v-if="contractForm.is_courtesy" class="mt-2">
-            <label class="block text-xs text-slate-600 mb-1">Motivo</label>
-            <input v-model="contractForm.courtesy_reason" placeholder="Ej. módem de oficina" class="field-input" />
+            <label for="service-courtesy_reason" class="block text-xs text-slate-600 mb-1">Motivo</label>
+            <input id="service-courtesy_reason" v-model="contractForm.courtesy_reason" placeholder="Ej. módem de oficina" class="field-input" />
           </div>
         </div>
 
@@ -1818,106 +1725,83 @@ onMounted(async () => {
           </p>
           <p v-if="!canToggleDebtHoldAuto" class="text-xs text-slate-400 mt-1">Solo ADMIN/SUPERADMIN puede activarlo.</p>
         </div>
-      </div>
-      </ClientSectionCard>
-      </div>
-
-      <!-- ---- Ubicación ---- -->
-      <div v-if="activeTab === 'ubicacion'">
-      <ClientSectionCard title="Ubicación, zona y NAP" icon="📍">
-      <div class="max-w-lg">
-        <p class="text-xs text-slate-500 mb-3">
-          Ubicación de ESTA instalación — si el cliente tiene más de un servicio, cada uno tiene su propia dirección/GPS.
-        </p>
-        <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Dirección</label>
-          <input v-model="contractForm.installation_address" class="field-input" placeholder="Calle, número, sector" />
-        </div>
-        <div class="mb-3">
-          <label class="block text-xs text-slate-600 mb-1">Referencia</label>
-          <input v-model="contractForm.installation_reference" class="field-input" placeholder="Ej. casa azul, portón negro" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+</div>
+        <div class="client-form-group"><h4>Conectividad · PPPoE e IPTV</h4>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Latitud</label>
-            <input v-model.number="contractForm.latitude" type="number" step="any" class="field-input" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">Longitud</label>
-            <input v-model.number="contractForm.longitude" type="number" step="any" class="field-input" />
-          </div>
-        </div>
-        <a
-          v-if="contractForm.latitude && contractForm.longitude"
-          :href="`https://www.google.com/maps?q=${contractForm.latitude},${contractForm.longitude}`"
-          target="_blank"
-          rel="noopener"
-          class="text-xs text-sky-700 hover:underline mb-4 inline-block"
-        >
-          Ver en Google Maps
-        </a>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 pt-3 border-t border-slate-200">
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs text-slate-600">Zona</label>
-              <button type="button" class="text-xs text-sky-700 hover:text-sky-700" @click="showNewZone = !showNewZone">
-                {{ showNewZone ? 'Cancelar' : '+ Nueva zona' }}
-              </button>
-            </div>
-            <select v-if="!showNewZone" v-model="contractForm.zone_id" class="field-input" @change="onZoneChange">
-              <option value="">Sin asignar</option>
-              <option v-for="z in catalogs.zones" :key="z.id" :value="z.id">{{ z.name }}</option>
+            <label for="service-mikrotik_device_id" class="block text-xs text-slate-600 mb-1">Router MikroTik</label>
+            <select id="service-mikrotik_device_id" v-model="contractForm.mikrotik_device_id" class="field-input" @change="onMikrotikDeviceChange">
+              <option value="">Sin vincular</option>
+              <option v-for="d in pppoeAdminMikrotikDevices" :key="d.id" :value="d.id">{{ d.name }}</option>
             </select>
-            <p
-              v-if="selectedZoneCount !== null"
-              class="text-xs mt-1"
-              :class="selectedZoneCount >= ZONE_CLIENT_LIMIT ? 'text-red-600' : selectedZoneCount >= ZONE_CLIENT_LIMIT * 0.9 ? 'text-amber-600' : 'text-slate-400'"
+          </div>
+          <div>
+            <label for="service-pppoe_username" class="block text-xs text-slate-600 mb-1">Usuario PPPoE</label>
+            <select id="service-pppoe_username"
+              v-model="contractForm.pppoe_username"
+              :disabled="!contractForm.mikrotik_device_id || loadingSecrets"
+              class="field-input disabled:opacity-60"
             >
-              {{ selectedZoneCount }} / {{ ZONE_CLIENT_LIMIT }} servicios en esa zona
-              <span v-if="selectedZoneCount >= ZONE_CLIENT_LIMIT">— límite alcanzado</span>
-            </p>
-            <div v-if="showNewZone" class="flex gap-2 mt-1">
-              <input
-                v-model="newZoneName"
-                placeholder="Nombre de la zona"
-                class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                @keydown.enter.prevent="handleCreateZone"
-              />
-              <button
-                type="button"
-                :disabled="savingZone || !newZoneName.trim()"
-                class="px-3 py-2 rounded-lg bg-sky-500 text-slate-950 text-sm font-semibold disabled:opacity-60"
-                @click="handleCreateZone"
-              >
-                {{ savingZone ? '...' : 'Agregar' }}
-              </button>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 mb-1">Caja NAP</label>
-            <select v-model="napId" class="field-input" :disabled="!contractForm.zone_id">
-              <option value="">Sin asignar</option>
-              <option v-for="n in napOptions" :key="n.id" :value="n.id">
-                {{ n.name }} — {{ n.used }}/{{ n.capacity }}{{ n.used >= n.capacity ? ' (LLENA)' : '' }}
-              </option>
+              <option value="">{{ loadingSecrets ? 'Cargando...' : 'Sin vincular' }}</option>
+              <option v-for="s in availableSecrets" :key="s['.id']" :value="s.name">{{ s.name }}</option>
             </select>
-            <p v-if="!contractForm.zone_id" class="text-xs text-slate-400 mt-1">Elige primero una zona para ver sus cajas NAP.</p>
-            <p v-else-if="!napOptions.length" class="text-xs text-slate-400 mt-1">Esa zona no tiene cajas NAP asignadas (ver /mapa/red).</p>
-            <p v-if="currentNapMismatch" class="text-xs text-amber-700 mt-1">
-              ⚠ Sigue asignado a "{{ currentNapMismatch.name }}", que ya no pertenece a esta zona.
-            </p>
           </div>
         </div>
-        <p v-if="zoneNapError" class="text-sm text-red-600 mb-3">{{ zoneNapError }}</p>
-      </div>
-      </ClientSectionCard>
-      </div>
 
-      <!-- ---- Equipo (parte de "Datos del servicio") ---- -->
-      <div v-if="activeTab === 'datos'">
-      <ClientSectionCard title="ONT y equipo asignado" icon="📡">
-      <div class="max-w-2xl">
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-1">
+            <label for="service-mikrotik_profile" class="block text-xs text-slate-600">Perfil PPPoE (MikroTik)</label>
+            <button
+              v-if="contractForm.mikrotik_device_id"
+              type="button"
+              class="text-xs text-sky-700 hover:underline whitespace-nowrap"
+              :disabled="loadingProfiles"
+              @click="loadPppProfilesForModal(contractForm.mikrotik_device_id)"
+            >
+              {{ loadingProfiles ? 'Sincronizando...' : 'Sincronizar perfiles' }}
+            </button>
+          </div>
+          <input id="service-mikrotik_profile"
+            v-model="contractForm.mikrotik_profile"
+            list="contract-mikrotik-profile-options"
+            :disabled="!contractForm.mikrotik_device_id"
+            class="field-input disabled:opacity-60"
+            placeholder="Nombre del profile en RouterOS"
+          />
+          <datalist id="contract-mikrotik-profile-options">
+            <option v-for="name in profileNames" :key="name" :value="name" />
+          </datalist>
+          <p class="text-xs text-slate-500 mt-1">
+            Solo cambia el profile PPPoE en MikroTik (el ancho de banda del cliente se controla desde la OLT).
+          </p>
+          <p v-if="profilesError" class="text-xs text-amber-700 mt-1">{{ profilesError }} — puedes escribir el nombre manualmente.</p>
+        </div>
+
+        <div
+          class="mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3"
+          :class="contract.xui_line_id ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="w-11 h-11 rounded-full flex items-center justify-center text-2xl shrink-0"
+              :class="contract.xui_line_id ? 'bg-emerald-500/15 text-emerald-700' : 'bg-slate-300/50 text-slate-500'"
+            >
+              TV
+            </span>
+            <div>
+              <div class="text-sm font-semibold" :class="contract.xui_line_id ? 'text-emerald-700' : 'text-slate-500'">IPTV</div>
+              <div class="text-sm" :class="contract.xui_line_id ? 'text-slate-700 font-mono' : 'text-slate-400'">
+                {{ contract.xui_username || 'Sin vincular' }}
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary text-xs whitespace-nowrap" @click="openIptvModal">
+            {{ contract.xui_line_id ? 'Gestionar' : 'Vincular' }}
+          </button>
+        </div>
+
+        <h4 class="mt-5">ONT e inventario del contrato</h4>
+        <p class="text-xs text-slate-500 mb-3">Las operaciones de equipos se aplican de inmediato.</p>
         <p v-if="equipoTabError" class="text-sm text-red-600 mb-3">{{ equipoTabError }}</p>
 
         <h3 class="text-sm font-semibold mb-2">ONT (OLT)</h3>
@@ -1926,11 +1810,12 @@ onMounted(async () => {
           <div
             v-for="ont in contractOnts"
             :key="ont.id"
-            class="flex items-center justify-between text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2"
+            class="client-equipment-row flex items-center justify-between text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2"
           >
             <div>
               <span class="font-mono text-xs">{{ ont.serial }}</span>
-              <span class="text-slate-500 text-xs ml-2">{{ ontPlanName(ont) || 'Sin plan asignado' }}</span>
+              <span class="text-slate-500 text-xs ml-2">{{ ontPlanName(ont) || 'Plan OLT sin identificar' }}</span>
+              <p class="text-xs text-slate-500 mt-1">Perfiles OLT: {{ ont.tcont_profile || 'Sin tcont' }} / {{ ont.traffic_profile || 'Sin traffic' }}</p>
               <span
                 class="badge ml-2"
                 :title="ont.telemetry?.outcome === 'expired' ? 'Lectura vencida; estado no confirmado' : ont.status === 'unknown' ? 'Sin evidencia vigente del serial' : 'Estado verificado por serial'"
@@ -1951,7 +1836,7 @@ onMounted(async () => {
           <p v-if="!contractOnts.length" class="text-sm text-slate-500 mb-2">Sin ONT vinculada a esta línea.</p>
 
           <div v-if="contractOtherOnts.length" class="flex gap-2 mb-4">
-            <select v-model="reassignOntId" class="field-input">
+            <select aria-label="ONT del titular para vincular" v-model="reassignOntId" class="field-input">
               <option value="">Vincular una ONT del cliente...</option>
               <option v-for="ont in contractOtherOnts" :key="ont.id" :value="ont.id">
                 {{ ont.serial }} {{ ont.contract_id ? '(en otra línea)' : '(sin línea asignada)' }}
@@ -1967,7 +1852,7 @@ onMounted(async () => {
               O busca una ONT nueva ya registrada en la OLT (la mayoría vienen de un import masivo sin cliente asignado):
             </p>
             <div class="flex gap-2 mb-2 max-w-md">
-              <input v-model="ontSearchQuery" placeholder="Numero de serie (min. 3 caracteres)" class="field-input" @keyup.enter="handleSearchOnt" />
+              <input aria-label="N?mero de serie de ONT" v-model="ontSearchQuery" placeholder="Numero de serie (min. 3 caracteres)" class="field-input" @keyup.enter="handleSearchOnt" />
               <button type="button" class="btn-secondary whitespace-nowrap" :disabled="searchingOnt" @click="handleSearchOnt">
                 {{ searchingOnt ? 'Buscando...' : 'Buscar' }}
               </button>
@@ -1999,7 +1884,7 @@ onMounted(async () => {
         <p v-if="recoveryError" class="text-sm text-red-600 mb-2">{{ recoveryError }}</p>
         <p v-if="loadingUnits" class="text-sm text-slate-500">Cargando...</p>
         <template v-else>
-          <div v-for="u in contractUnits" :key="u.id" class="flex items-center justify-between text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2">
+          <div v-for="u in contractUnits" :key="u.id" class="client-equipment-row flex items-center justify-between text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2">
             <div>
               <span class="font-mono text-xs">{{ u.serial_number || u.mac_address }}</span>
               <span class="text-slate-500 text-xs ml-2">{{ u.product?.name ?? 'Equipo' }}</span>
@@ -2007,10 +1892,10 @@ onMounted(async () => {
             </div>
             <div class="flex items-center gap-2">
               <button v-if="u.status === 'assigned'" type="button" class="text-xs text-rose-700 hover:text-rose-700" @click="openRecovery(u)">
-                🔁 Marcar para Recupero
+                Marcar para Recupero
               </button>
               <button v-if="u.status === 'assigned'" type="button" class="text-xs text-amber-700 hover:text-amber-700" @click="openReturn(u)">
-                ⚠ Averiado / Mantenimiento
+                Averiado / Mantenimiento
               </button>
               <button type="button" class="text-xs text-red-600 hover:underline" :disabled="equipoTabSaving" @click="handleUnassignUnitFromContract(u)">
                 Quitar
@@ -2025,7 +1910,7 @@ onMounted(async () => {
           </p>
 
           <div v-if="contractOtherUnits.length" class="flex gap-2">
-            <select v-model="reassignUnitId" class="field-input">
+            <select aria-label="Equipo del titular para vincular" v-model="reassignUnitId" class="field-input">
               <option value="">Vincular un equipo del cliente...</option>
               <option v-for="u in contractOtherUnits" :key="u.id" :value="u.id">
                 {{ u.serial_number || u.mac_address }} {{ u.contract_id ? '(en otra línea)' : '(sin línea asignada)' }}
@@ -2041,11 +1926,11 @@ onMounted(async () => {
               O busca un equipo nuevo ya registrado en inventario (la mayoría vienen de un import masivo sin cliente asignado):
             </p>
             <div class="flex flex-wrap gap-2">
-              <select v-model="stockProductId" class="field-input" @change="handleStockProductChange">
+              <select aria-label="Modelo de inventario" v-model="stockProductId" class="field-input" @change="handleStockProductChange">
                 <option value="">Selecciona el modelo...</option>
                 <option v-for="p in stockProducts" :key="p.id" :value="p.id">{{ p.name }}</option>
               </select>
-              <select v-model="stockUnitId" class="field-input" :disabled="!stockProductId || loadingStockUnits">
+              <select aria-label="Equipo disponible" v-model="stockUnitId" class="field-input" :disabled="!stockProductId || loadingStockUnits">
                 <option value="">{{ loadingStockUnits ? 'Cargando...' : 'Equipo disponible...' }}</option>
                 <option v-for="u in stockAvailableUnits" :key="u.id" :value="u.id">{{ u.serial_number || u.mac_address }}</option>
               </select>
@@ -2064,30 +1949,113 @@ onMounted(async () => {
           </div>
         </template>
         </template>
+
+</div>
       </div>
       </ClientSectionCard>
       </div>
 
-      <!-- Barra de guardado (Datos del servicio / Ubicación comparten el mismo contractForm) -->
-      <div
-        v-if="activeTab === 'datos' || activeTab === 'ubicacion'"
-        class="sticky bottom-0 z-10 -mx-4 sm:mx-0 mt-2 mb-6 border-t border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-0 py-3 flex items-center justify-between gap-3"
-      >
-        <p v-if="contractError" class="text-sm text-red-600">{{ contractError }}</p>
-        <p v-else class="text-xs text-slate-400">Los cambios se guardan para todo el servicio (no solo esta pestaña).</p>
-        <button type="button" :disabled="savingContract" class="btn-primary shrink-0" @click="handleSaveContract">
-          {{ savingContract ? 'Guardando...' : 'Guardar cambios' }}
-        </button>
+      <!-- ---- Ubicación ---- -->
+      <div v-if="activeTab === 'ubicacion'">
+      <ClientSectionCard title="Ubicación, zona y NAP" subtitle="Datos de instalación del servicio seleccionado">
+      <div class="client-form-grid"><div class="client-form-group"><h4>Dirección y coordenadas</h4>
+        <p class="text-xs text-slate-500 mb-3">
+          Ubicación de ESTA instalación — si el cliente tiene más de un servicio, cada uno tiene su propia dirección/GPS.
+        </p>
+        <div class="mb-3">
+          <label for="service-installation_address" class="block text-xs text-slate-600 mb-1">Dirección</label>
+          <input id="service-installation_address" v-model="contractForm.installation_address" class="field-input" placeholder="Calle, número, sector" />
+        </div>
+        <div class="mb-3">
+          <label for="service-installation_reference" class="block text-xs text-slate-600 mb-1">Referencia</label>
+          <input id="service-installation_reference" v-model="contractForm.installation_reference" class="field-input" placeholder="Ej. casa azul, portón negro" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+          <div>
+            <label for="service-latitude" class="block text-xs text-slate-600 mb-1">Latitud</label>
+            <input id="service-latitude" v-model.number="contractForm.latitude" type="number" step="any" class="field-input" />
+          </div>
+          <div>
+            <label for="service-longitude" class="block text-xs text-slate-600 mb-1">Longitud</label>
+            <input id="service-longitude" v-model.number="contractForm.longitude" type="number" step="any" class="field-input" />
+          </div>
+        </div>
+        <a
+          v-if="contractForm.latitude && contractForm.longitude"
+          :href="`https://www.google.com/maps?q=${contractForm.latitude},${contractForm.longitude}`"
+          target="_blank"
+          rel="noopener"
+          class="text-xs text-sky-700 hover:underline mb-4 inline-block"
+        >
+          Ver en Google Maps
+        </a>
+
+        </div><div class="client-form-group"><h4>Zona y asignación NAP</h4><div class="grid gap-3 mb-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="service-zone_id" class="block text-xs text-slate-600">Zona</label>
+              <button type="button" class="text-xs text-sky-700 hover:text-sky-700" @click="showNewZone = !showNewZone">
+                {{ showNewZone ? 'Cancelar' : '+ Nueva zona' }}
+              </button>
+            </div>
+            <select id="service-zone_id" v-if="!showNewZone" v-model="contractForm.zone_id" class="field-input" @change="onZoneChange">
+              <option value="">Sin asignar</option>
+              <option v-for="z in catalogs.zones" :key="z.id" :value="z.id">{{ z.name }}</option>
+            </select>
+            <p
+              v-if="selectedZoneCount !== null"
+              class="text-xs mt-1"
+              :class="selectedZoneCount >= ZONE_CLIENT_LIMIT ? 'text-red-600' : selectedZoneCount >= ZONE_CLIENT_LIMIT * 0.9 ? 'text-amber-600' : 'text-slate-400'"
+            >
+              {{ selectedZoneCount }} / {{ ZONE_CLIENT_LIMIT }} servicios en esa zona
+              <span v-if="selectedZoneCount >= ZONE_CLIENT_LIMIT">— límite alcanzado</span>
+            </p>
+            <div v-if="showNewZone" class="flex gap-2 mt-1">
+              <input
+                aria-label="Nombre de la nueva zona" v-model="newZoneName"
+                placeholder="Nombre de la zona"
+                class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                @keydown.enter.prevent="handleCreateZone"
+              />
+              <button
+                type="button"
+                :disabled="savingZone || !newZoneName.trim()"
+                class="px-3 py-2 rounded-lg bg-sky-500 text-slate-950 text-sm font-semibold disabled:opacity-60"
+                @click="handleCreateZone"
+              >
+                {{ savingZone ? '...' : 'Agregar' }}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="service-nap" class="block text-xs text-slate-600 mb-1">Caja NAP</label>
+            <select id="service-nap" v-model="napId" class="field-input" :disabled="!contractForm.zone_id">
+              <option value="">Sin asignar</option>
+              <option v-for="n in napOptions" :key="n.id" :value="n.id">
+                {{ n.name }} — {{ n.used }}/{{ n.capacity }}{{ n.used >= n.capacity ? ' (LLENA)' : '' }}
+              </option>
+            </select>
+            <p v-if="!contractForm.zone_id" class="text-xs text-slate-400 mt-1">Elige primero una zona para ver sus cajas NAP.</p>
+            <p v-else-if="!napOptions.length" class="text-xs text-slate-400 mt-1">Esa zona no tiene cajas NAP asignadas (ver /mapa/red).</p>
+            <p v-if="currentNapMismatch" class="text-xs text-amber-700 mt-1">
+              Sigue asignado a "{{ currentNapMismatch.name }}", que ya no pertenece a esta zona.
+            </p>
+          </div>
+        </div>
+        <p v-if="zoneNapError" class="text-sm text-red-600 mb-3">{{ zoneNapError }}</p>
+      </div></div>
+      </ClientSectionCard>
       </div>
+
 
       <!-- ---- Facturación: Resumen financiero (Fase 29) ---- -->
       <div v-if="activeTab === 'facturacion'">
-      <ClientSectionCard v-if="contract && client" title="Resumen financiero" icon="💳">
-        <ContractFinanceSummary :contract="contract" :invoices="invoices" :saldo-a-favor="client.saldo_a_favor" @changed="loadInvoices" />
+      <ClientSectionCard v-if="contract && client" title="Resumen financiero del contrato">
+        <ContractFinanceSummary :contract="contract" :invoices="invoices" :loading-invoices="loadingInvoices" :invoices-error="invoicesError" :saldo-a-favor="client.saldo_a_favor" @changed="loadInvoices" />
       </ClientSectionCard>
 
       <!-- ---- Facturación: Descuentos ---- -->
-      <ClientSectionCard title="Descuentos" icon="🏷️">
+      <ClientSectionCard title="Descuentos">
       <div class="max-w-lg">
         <h3 class="text-sm font-semibold mb-2">Descuentos que aplican a la próxima factura</h3>
         <p v-if="loadingContractDiscounts" class="text-sm text-slate-500 mb-2">Cargando...</p>
@@ -2103,7 +2071,7 @@ onMounted(async () => {
         <h3 v-if="canApplyAveria" class="text-sm font-semibold mt-6 mb-2">Nuevo descuento para esta línea</h3>
         <template v-if="canApplyAveria">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
-            <input v-model.number="contractAveriaForm.monto" type="number" step="0.01" min="0.01" placeholder="Monto (S/)" class="field-input" />
+            <input aria-label="Monto del descuento de este contrato" v-model.number="contractAveriaForm.monto" type="number" step="0.01" min="0.01" placeholder="Monto (S/)" class="field-input" />
             <button
               type="button"
               class="btn-primary"
@@ -2113,7 +2081,7 @@ onMounted(async () => {
               {{ contractAveriaSaving ? 'Guardando...' : 'Aplicar' }}
             </button>
           </div>
-          <input v-model="contractAveriaForm.motivo" placeholder="Motivo (ej. avería fibra 12/09)" class="field-input mb-2" />
+          <input aria-label="Motivo del descuento de este contrato" v-model="contractAveriaForm.motivo" placeholder="Motivo (ej. avería fibra 12/09)" class="field-input mb-2" />
           <p v-if="contractAveriaError" class="text-sm text-red-600">{{ contractAveriaError }}</p>
           <p class="text-xs text-slate-500 mt-1">Solo afecta las facturas de esta línea, no las demás del cliente.</p>
         </template>
@@ -2121,7 +2089,7 @@ onMounted(async () => {
       </ClientSectionCard>
 
       <!-- ---- Facturación: Facturas ---- -->
-      <ClientSectionCard title="Facturas" icon="🧾">
+      <ClientSectionCard title="Facturas">
         <template #actions>
           <div class="flex items-center gap-3">
             <button v-if="canRegisterAdvancePayment" type="button" class="text-xs text-sky-700 hover:text-sky-700" @click="openAdvanceModal">
@@ -2131,6 +2099,7 @@ onMounted(async () => {
           </div>
         </template>
         <p v-if="loadingInvoices" class="text-slate-500 text-sm">Cargando...</p>
+        <p v-else-if="invoicesError" class="text-red-700 text-sm" role="alert">{{ invoicesError }} <button type="button" class="client-link" @click="loadInvoices">Reintentar</button></p>
         <p v-else-if="!invoices.length" class="text-slate-500 text-sm">Esta línea aun no tiene facturas.</p>
         <div v-else class="table-shell">
           <table class="w-full text-sm min-w-[560px]">
@@ -2161,9 +2130,9 @@ onMounted(async () => {
 
       <!-- ---- Fotos ---- -->
       <div v-if="activeTab === 'fotos'">
-      <ClientSectionCard title="Fotos de instalación" icon="📷">
+      <ClientSectionCard title="Fotos de instalación">
         <p v-if="photoError" class="mb-3 text-sm text-red-600">{{ photoError }}</p>
-        <div class="grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))">
+        <div class="client-gallery">
           <div v-for="cat in PHOTO_CATEGORIES" :key="cat.value" class="surface p-4">
             <div class="text-slate-500 text-xs mb-2">{{ cat.label }}</div>
             <button
@@ -2177,16 +2146,16 @@ onMounted(async () => {
                 )
               "
             >
-              <img :src="photos[cat.value]!.url!" class="w-full h-32 object-cover rounded-lg mb-2" />
+              <img :alt="cat.label" :src="photos[cat.value]!.url!" class="w-full h-32 object-cover rounded-lg mb-2" />
             </button>
             <label
               v-else
               class="w-full h-32 rounded-lg border-2 border-dashed border-slate-300 flex flex-col items-center justify-center gap-1 text-xs text-slate-400 mb-2 cursor-pointer transition-colors hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-700"
               :class="{ 'opacity-60 pointer-events-none': uploadingCategory === cat.value }"
             >
-              <span class="text-2xl">📷</span>
+              <span class="text-2xl"></span>
               <span>{{ uploadingCategory === cat.value ? 'Subiendo...' : 'Sin foto' }}</span>
-              <input type="file" accept="image/*" class="hidden" @change="handlePhotoChange(cat.value, $event)" />
+              <input type="file" accept="image/*" :aria-label="'Subir foto: ' + cat.label" class="hidden" @change="handlePhotoChange(cat.value, $event)" />
             </label>
             <div class="flex gap-2">
               <label
@@ -2194,7 +2163,7 @@ onMounted(async () => {
                 :class="{ 'opacity-60 pointer-events-none': uploadingCategory === cat.value }"
               >
                 {{ uploadingCategory === cat.value ? 'Subiendo...' : photos[cat.value] ? 'Reemplazar' : 'Subir foto' }}
-                <input type="file" accept="image/*" class="hidden" @change="handlePhotoChange(cat.value, $event)" />
+                <input type="file" accept="image/*" :aria-label="'Subir o reemplazar foto: ' + cat.label" class="hidden" @change="handlePhotoChange(cat.value, $event)" />
               </label>
               <button
                 v-if="photos[cat.value]"
@@ -2208,11 +2177,11 @@ onMounted(async () => {
         </div>
       </ClientSectionCard>
 
-      <ClientSectionCard title="Fotos de serie de equipos" icon="📦">
-        <p class="text-xs text-slate-500 mb-3">Una foto por cada equipo del cliente (módem, TV Box, mesh...).</p>
+      <ClientSectionCard title="Fotos de serie de equipos">
+        <p class="text-xs text-slate-500 mb-3">Una foto por cada equipo de este servicio (módem, TV Box, mesh...).</p>
         <p v-if="equipmentPhotoError" class="mb-3 text-sm text-red-600">{{ equipmentPhotoError }}</p>
         <p v-if="loadingEquipmentPhotos" class="text-sm text-slate-500">Cargando...</p>
-        <div v-else class="grid gap-4 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))">
+        <div v-else class="client-gallery mb-4">
           <div v-for="p in equipmentPhotos" :key="p.id" class="surface p-3">
             <button
               type="button"
@@ -2224,7 +2193,7 @@ onMounted(async () => {
                 )
               "
             >
-              <img :src="p.url ?? undefined" class="w-full h-24 object-cover rounded-lg mb-2" />
+              <img :alt="EQUIPMENT_TYPE_LABEL[p.equipment_type]" :src="p.url ?? undefined" class="w-full h-24 object-cover rounded-lg mb-2" />
             </button>
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs text-slate-600">{{ EQUIPMENT_TYPE_LABEL[p.equipment_type] }}</span>
@@ -2234,18 +2203,18 @@ onMounted(async () => {
                 :disabled="deletingEquipmentId === p.id"
                 @click="handleDeleteEquipmentPhoto(p)"
               >
-                🗑️ Eliminar
+                Eliminar
               </button>
             </div>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <select v-model="newEquipmentType" class="field-input text-sm flex-1">
+          <select aria-label="Tipo de equipo de la foto" v-model="newEquipmentType" class="field-input text-sm flex-1">
             <option v-for="opt in EQUIPMENT_TYPE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
           <label class="btn-secondary text-xs px-3 py-2 cursor-pointer shrink-0" :class="{ 'opacity-60 pointer-events-none': uploadingEquipmentType }">
             {{ uploadingEquipmentType ? 'Subiendo...' : '+ Agregar foto de serie de otro equipo' }}
-            <input type="file" accept="image/*" class="hidden" @change="handleAddEquipmentPhoto" />
+            <input type="file" accept="image/*" aria-label="Subir foto de serie de equipo" class="hidden" @change="handleAddEquipmentPhoto" />
           </label>
         </div>
       </ClientSectionCard>
@@ -2253,7 +2222,7 @@ onMounted(async () => {
 
       <!-- ---- Soporte ---- -->
       <div v-if="activeTab === 'soporte'">
-      <ClientSectionCard title="Tickets de soporte" icon="🎫">
+      <ClientSectionCard title="Tickets de soporte">
         <template #actions>
           <router-link
             v-if="canCreateTickets"
@@ -2264,31 +2233,12 @@ onMounted(async () => {
           </router-link>
         </template>
         <p v-if="loadingTickets" class="text-slate-500 text-sm">Cargando...</p>
-        <p v-else-if="!tickets.length" class="text-slate-500 text-sm">Esta línea aun no tiene tickets.</p>
-        <div v-else class="table-shell">
-          <table class="w-full text-sm min-w-[560px]">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-              <tr>
-                <th class="text-left px-4 py-3">Ticket</th>
-                <th class="text-left px-4 py-3">Título</th>
-                <th class="text-left px-4 py-3">Creado</th>
-                <th class="text-left px-4 py-3">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t in tickets" :key="t.id" class="border-t border-slate-200 hover:bg-slate-50 cursor-pointer" @click="router.push(`/soporte/${t.id}`)">
-                <td class="px-4 py-3 font-mono text-xs">{{ t.ticket_number }}</td>
-                <td class="px-4 py-3">{{ t.title }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ t.created_at.slice(0, 10) }}</td>
-                <td class="px-4 py-3">
-                  <span class="badge" :class="TICKET_STATUS_CLASS[t.status]">{{ TICKET_STATUS_LABEL[t.status] }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p v-else-if="!tickets.length" class="text-slate-500 text-sm">Sin tickets registrados para este servicio.</p>
+        <div v-else class="client-tickets"><router-link v-for="t in tickets" :key="t.id" :to="`/soporte/${t.id}`" class="client-ticket"><div><small>{{ t.ticket_number }} · {{ t.created_at.slice(0, 10) }}</small><strong>{{ t.title }}</strong><small>Ver ticket →</small></div><span class="badge" :class="TICKET_STATUS_CLASS[t.status]">{{ TICKET_STATUS_LABEL[t.status] }}</span></router-link></div>
       </ClientSectionCard>
       </div>
+      </section>
+      <div v-if="activeTab === 'datos' || activeTab === 'ubicacion'" class="client-save client-save-bottom"><p>Guardar Datos del servicio y Ubicación de este contrato.</p><button type="button" :disabled="savingContract" class="btn-primary" @click="handleSaveContract">{{ savingContract ? 'Guardando...' : 'Guardar cambios' }}</button></div>
     </template>
 
     <Teleport to="body">
@@ -2415,7 +2365,7 @@ onMounted(async () => {
           <p class="text-xs text-slate-500 mb-4 font-mono">ONT {{ ontPlanTarget?.serial }}</p>
 
           <div class="mb-3">
-            <label class="block text-xs text-slate-600 mb-1">Plan</label>
+            <label class="block text-xs text-slate-600 mb-1">Plan comercial</label>
             <select v-model="ontPlanValue" required class="field-input">
               <option value="" disabled>Selecciona un plan</option>
               <option v-for="p in plansWithOltProfile" :key="p.id" :value="p.id">

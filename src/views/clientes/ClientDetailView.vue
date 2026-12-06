@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import { COMMERCIAL_STATUS_CLASS } from '@/lib/napOccupancy';
 import ClientServiceDetailView from './ClientServiceDetailView.vue';
-import ClientStatCard from '@/components/clientes/ClientStatCard.vue';
+import ClientIdentityHeader from '@/components/clientes/ClientIdentityHeader.vue';
+import '@/components/clientes/clientDetail.css';
 import ClientRetirementDialog from '@/components/clientes/ClientRetirementDialog.vue';
 import { useClientsStore } from '@/stores/clients';
 import { useContractsStore } from '@/stores/contracts';
@@ -12,7 +13,7 @@ import { useCatalogsStore } from '@/stores/catalogs';
 import { useDescuentosCompensacionStore } from '@/stores/descuentosCompensacion';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/lib/errors';
-import type { ClientStatus, ContractStatus, DocumentType, ServiceContract } from '@/types/domain';
+import type { ClientStatus, ContractStatus, ServiceContract } from '@/types/domain';
 
 // Ficha del CLIENTE (titular): datos que son del mismo para todos sus
 // servicios (nombre, documento, contacto, saldo a favor) + el listado de
@@ -37,39 +38,17 @@ const client = computed(() => clientsStore.clients.find((c) => c.id === clientId
 const contracts = ref<ServiceContract[]>([]);
 const loadingClient = ref(true);
 
-// Con un solo servicio (el 99% de los casos) la tarjeta "Dirección de
-// contacto" del encabezado muestra en vivo la ubicación de ESE servicio en
-// vez de clients.address por separado — evita que se vean como "dos
-// direcciones distintas que no se actualizan" cuando en realidad casi
-// siempre deberían ser la misma. Con 2+ servicios no hay una sola dirección
-// de servicio que mostrar, asi que se mantiene la del cliente.
-const isServiceAddress = computed(() => contracts.value.length === 1);
-const displayContactAddress = computed(() => {
-  if (isServiceAddress.value) return contracts.value[0].installation_address || client.value?.address || null;
-  return client.value?.address ?? null;
-});
 const loadingContracts = ref(true);
 const updatingClientStatus = ref(false);
 const clientStatusError = ref<string | null>(null);
 const showRetirement = ref(false);
 const canRetireClient = computed(() => auth.role === 'ADMIN' || auth.role === 'SUPERADMIN');
 
-const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
-  cedula: 'DNI',
-  ruc: 'RUC',
-  pasaporte: 'Pasaporte',
-};
 const CLIENT_STATUS_LABEL: Record<ClientStatus, string> = {
   prospect: 'Prospecto',
   active: 'Activo',
   suspended: 'Suspendido',
   retired: 'Baja',
-};
-const CLIENT_STATUS_CLASS: Record<ClientStatus, string> = {
-  prospect: 'bg-yellow-500/15 text-yellow-600',
-  active: 'bg-green-500/15 text-green-600',
-  suspended: 'bg-red-500/15 text-red-600',
-  retired: 'bg-slate-500/15 text-slate-600',
 };
 const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
   active: 'Activo',
@@ -117,7 +96,7 @@ function handleContractCommercialCancelled(saved: ServiceContract) {
 
 // ---- Descuento por averia — compensacion para TODO el cliente (Fase 34) ----
 // Para un descuento que solo debe afectar UNA linea, se crea desde la
-// pestaña "Descuentos" de esa ficha de servicio (Fase 37), no aca.
+// pestaña "Facturación" de esa ficha de servicio (Fase 37), no aca.
 const showAveriaModal = ref(false);
 const averiaForm = ref({ monto: 0, motivo: '' });
 const averiaSaving = ref(false);
@@ -184,13 +163,11 @@ async function handleCreateNewService() {
       monthly_fee: newServiceForm.value.monthly_fee,
       billing_day: newServiceForm.value.billing_day,
       payment_method: newServiceForm.value.payment_method,
-      // Punto de partida = la direccion/GPS del titular; se ajusta en la
-      // pestaña Ubicación de la ficha del servicio si esta linea va en una
-      // casa distinta.
-      installation_address: client.value?.address ?? null,
-      latitude: client.value?.latitude ?? null,
-      longitude: client.value?.longitude ?? null,
-      zone_id: client.value?.zone_id ?? null,
+      // Un nuevo servicio no presupone la dirección de contacto del titular.
+      installation_address: null,
+      latitude: null,
+      longitude: null,
+      zone_id: null,
     });
     router.push(`/clientes/${clientId.value}/servicios/${created.id}`);
   } catch (e) {
@@ -220,57 +197,27 @@ function goBackToClients() {
 </script>
 
 <template>
-  <AppLayout>
-    <button class="text-sm text-slate-600 hover:text-slate-900 mb-4" @click="goBackToClients">
+  <AppLayout class="client-workspace">
+    <button class="client-back" @click="goBackToClients">
       ← Volver a clientes
     </button>
 
     <div v-if="loadingClient" class="text-slate-500">Cargando ficha del cliente…</div>
     <div v-else-if="!client" class="text-slate-500">Cliente no encontrado.</div>
     <template v-else>
-      <div class="flex flex-wrap items-start justify-between gap-3 mb-6">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-2xl font-semibold">{{ client.first_name }} {{ client.last_name }}</h1>
-            <span class="badge" :class="CLIENT_STATUS_CLASS[client.status]">{{ CLIENT_STATUS_LABEL[client.status] }}</span>
-          </div>
-          <p class="text-slate-600 text-sm mt-1">
-            {{ DOCUMENT_TYPE_LABEL[client.document_type] }} {{ client.document_number }} · {{ client.phone || 'sin telefono' }}<span v-if="client.phone_2"> · {{ client.phone_2 }}</span>
-          </p>
-        </div>
-        <button v-if="canManageServices" class="btn-primary" @click="openNewServiceModal">+ Nuevo servicio</button>
-      </div>
-
-      <div class="grid gap-4 mb-8 text-sm" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))">
-        <ClientStatCard icon="✉️" label="Correo">
-          <div>{{ client.email || '—' }}</div>
-        </ClientStatCard>
-        <ClientStatCard icon="📍" label="Dirección de contacto">
-          <div>{{ displayContactAddress || '—' }}</div>
-          <p v-if="isServiceAddress" class="text-[10px] text-slate-400 mt-0.5">Del servicio — se edita en la pestaña Ubicación</p>
-        </ClientStatCard>
-        <ClientStatCard icon="●" label="Estado del cliente">
-          <select
-            :value="client.status"
-            :disabled="updatingClientStatus"
-            class="field-input"
-            @change="handleClientStatusChange"
-          >
+      <ClientIdentityHeader :client="client">
+        <template #status>
+          <select aria-label="Estado del cliente" :value="client.status" :disabled="updatingClientStatus" class="field-input" @change="handleClientStatusChange">
             <option v-for="(label, value) in CLIENT_STATUS_LABEL" :key="value" :value="value" :disabled="value === 'retired' && !canRetireClient">{{ label }}</option>
           </select>
           <button v-if="canRetireClient && client.status === 'retired'" type="button" class="text-xs text-red-700 mt-2 hover:underline" @click="showRetirement = true">Revisar baja definitiva</button>
-          <p v-if="clientStatusError" class="text-xs text-red-600 mt-1">{{ clientStatusError }}</p>
-        </ClientStatCard>
-        <ClientStatCard icon="💰" label="Saldo a favor">
-          <div class="font-semibold" :class="client.saldo_a_favor > 0 ? 'text-green-600' : ''">
-            S/ {{ client.saldo_a_favor.toFixed(2) }}
-          </div>
-          <p v-if="client.saldo_a_favor > 0" class="text-[11px] text-slate-400 mt-0.5">Se aplica solo en la siguiente factura.</p>
-          <button v-if="canApplyAveria" type="button" class="text-[11px] text-sky-700 hover:text-sky-700 mt-1" @click="openAveriaModal">
-            + Descuento general (todos los servicios)
-          </button>
-        </ClientStatCard>
-      </div>
+          <p v-if="clientStatusError" class="text-xs text-red-600 mt-1" role="alert">{{ clientStatusError }}</p>
+        </template>
+        <template #credit>
+          <button v-if="canApplyAveria" type="button" @click="openAveriaModal">+ Descuento general · todos los servicios</button>
+        </template>
+        <template #actions><button v-if="canManageServices" class="btn-primary" @click="openNewServiceModal">+ Nuevo servicio</button></template>
+      </ClientIdentityHeader>
 
       <p v-if="loadingContracts" class="text-slate-500 text-sm">Cargando...</p>
       <p v-else-if="!contracts.length" class="text-slate-500 text-sm">
@@ -281,28 +228,25 @@ function goBackToClients() {
       independiente — es el unico caso donde la vista cambia respecto a
       antes de la Fase 37 (ver ClientServiceDetailView.vue). -->
       <template v-else-if="contracts.length > 1 || client.status === 'retired'">
-        <h2 class="text-lg font-semibold mb-3">Servicios</h2>
-        <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))">
+        <div class="client-services-heading"><h2>Servicios del cliente</h2><span>{{ contracts.length }} {{ contracts.length === 1 ? 'servicio' : 'servicios' }}</span></div>
+        <div class="client-services-grid">
           <router-link
             v-for="ct in contracts"
             :key="ct.id"
             :to="`/clientes/${clientId}/servicios/${ct.id}`"
-            class="block border border-slate-200 rounded-lg p-4 hover:border-sky-400 hover:shadow-sm transition bg-white"
+            class="client-service-choice" :aria-label="'Ver servicio: ' + (ct.installation_address || 'Sin dirección registrada') + ', ' + ct.contract_number"
           >
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-mono text-xs text-slate-500">{{ ct.contract_number }}</span>
-              <span class="badge" :class="CONTRACT_STATUS_CLASS[ct.status]">{{ CONTRACT_STATUS_LABEL[ct.status] }}</span>
-            </div>
-            <p class="font-medium">{{ ct.installation_address || 'Sin dirección registrada' }}</p>
-            <p class="text-xs text-slate-500 mt-1">{{ ct.plans?.name || 'Sin plan' }} · S/ {{ Number(ct.monthly_fee).toFixed(2) }}/mes</p>
-            <p class="text-xs text-slate-400">{{ ct.zones?.name || 'Sin zona' }}</p>
+            <div class="client-choice-top"><code>{{ ct.contract_number }}</code><span class="badge" :class="CONTRACT_STATUS_CLASS[ct.status]">Servicio {{ CONTRACT_STATUS_LABEL[ct.status] }}</span></div>
+            <h3>{{ ct.installation_address || 'Sin dirección de instalación' }}</h3>
+            <dl class="client-choice-data"><div><dt>Plan comercial</dt><dd>{{ ct.plans?.name || 'Sin plan registrado' }}</dd></div><div><dt>Mensualidad</dt><dd>S/ {{ Number(ct.monthly_fee).toFixed(2) }}</dd></div></dl>
+            <div class="client-choice-foot"><span>{{ ct.zones?.name || 'Sin zona asignada' }}</span><strong>Ver servicio →</strong></div>
           </router-link>
         </div>
       </template>
 
       <!-- 1 solo servicio (el 99% de los casos): todo junto en la misma
       pagina, como antes de la Fase 37 — sin navegar a ningun lado. -->
-      <ClientServiceDetailView v-else embedded :client-id-override="clientId" :contract-id-override="contracts[0].id" @commercial-cancelled="handleContractCommercialCancelled" />
+      <ClientServiceDetailView v-else :key="contracts[0].id" embedded :client-id-override="clientId" :contract-id-override="contracts[0].id" @commercial-cancelled="handleContractCommercialCancelled" />
     </template>
 
     <Teleport to="body">
@@ -367,7 +311,7 @@ function goBackToClients() {
           <h2 class="text-lg font-semibold mb-1">Descuento general</h2>
           <p class="text-xs text-slate-500 mb-4">
             Se aplicará en la siguiente factura de CUALQUIERA de los servicios de este cliente. Para un descuento de una
-            sola línea, hazlo desde la pestaña "Descuentos" de esa ficha de servicio.
+            sola línea, hazlo desde la pestaña "Facturación" de esa ficha de servicio.
           </p>
 
           <div class="mb-3">

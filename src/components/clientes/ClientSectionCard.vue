@@ -7,8 +7,8 @@ defineProps<{
 </script>
 
 <template>
-  <div class="surface p-5 mb-4">
-    <div class="flex items-start justify-between gap-3 mb-4">
+  <div class="surface p-5 mb-4 client-section">
+    <div class="flex items-start justify-between gap-3 mb-4 client-section-head">
       <div>
         <h3 class="text-base font-semibold flex items-center gap-2">
           <span v-if="icon">{{ icon }}</span>
