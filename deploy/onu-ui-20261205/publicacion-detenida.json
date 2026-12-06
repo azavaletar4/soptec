@@ -1,0 +1,177 @@
+{
+  "status": "STOPPED_BEFORE_BUILD_AND_DEPLOY",
+  "candidateCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "deliveryCommit": "6e84068",
+  "failure": {
+    "ok": false,
+    "type": "AssertionError",
+    "reason": "COMPOSE_MERGE_CROSS_CONTAMINATION_backend",
+    "stage": "/opt/smartrayco-staging/frontend-consolidado-tr069-6898b0f-bdf4d414eb"
+  },
+  "remote": {
+    "at": "2026-12-06T01:17:04.321048+00:00",
+    "readOnly": true,
+    "services": {
+      "frontend": {
+        "id": "aeff7a04dab4eba5bc2ff2a50535e93bb584bb516a43993ce0fa745df5b00893",
+        "image": "sha256:7cf685ed99e5ca775034b8709306be60d7a03c039790f0d5b1ca5428c36f9259",
+        "tag": "smartrayco-frontend-consolidado:7da4978380eb",
+        "started": "2026-12-05T23:15:29.044766951Z",
+        "running": true
+      },
+      "backend": {
+        "id": "465bf6bdfc8dacedefe3a444ea57558c232446be839c064147894bb2f18f33d1",
+        "image": "sha256:75f6a66ed1632718b0fcfdcebf839458bd545e42ff887f61546059876e0ca662",
+        "tag": "smartrayco-backend",
+        "started": "2026-12-05T23:24:03.273822401Z",
+        "running": true
+      },
+      "caddy": {
+        "id": "7ed5980880553f2ee5e272b437c1aeb767b5de76a6dab77ec73527a65b481c41",
+        "image": "sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52",
+        "tag": "caddy:2",
+        "started": "2026-12-02T18:53:11.263643007Z",
+        "running": true
+      },
+      "mongo": {
+        "id": "4c7c46fe5845ba1bdb04f568d1b4445907970266844bcf9d9ee2bbb5546a427e",
+        "image": "sha256:4968f22d0c6c10ef29952f3e807f62872ba22b3312f25803564fbfc08255efc2",
+        "tag": "mongo:8.0",
+        "started": "2026-12-02T18:53:11.282897443Z",
+        "running": true
+      },
+      "genieacs": {
+        "id": "43341a590c2c780566e0d54bb338dd8586693b4d753184284d636caaf1020037",
+        "image": "sha256:28244054e1bfa375c67be4d1f1ec8f1a0ef7bf67a6e59ac0a70c2fcbd48f04cc",
+        "tag": "drumsergio/genieacs:1.2.16.0",
+        "started": "2026-12-02T18:53:11.271786142Z",
+        "running": true
+      }
+    },
+    "stageFiles": {
+      "input.json": {
+        "bytes": 41627,
+        "sha256": "a7e7c734db22df65ffce3ca9a21588d9ffedd21dd2fac876ca5c7b1d3b083490"
+      },
+      "source.tar": {
+        "bytes": 6144000,
+        "sha256": "731e41460b0ce2d947b3e5fd7aff06ed5e69737e21f3d677bd50a065e36a024b"
+      }
+    },
+    "health": "ok",
+    "manifestCommit": "7da4978380eb9f09a6266ae86609e3938d7bcfa8",
+    "composeDifferencePaths": {
+      "backend": [
+        "/environment/FINANCE_AUTO_INVOICE_CONTRACT_IDS",
+        "/image"
+      ],
+      "frontend": []
+    },
+    "composeChainFiles": {
+      "backend": [
+        "/opt/smartrayco/docker-compose.onprem.yml"
+      ],
+      "frontend": [
+        "/opt/smartrayco/docker-compose.onprem.yml",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-00c742c-f89ce3d1ab/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-10f5327-2b5ed7a328/release.rollback.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-10f5327-973f7c2826/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-2804c4b-b6a347dcf1/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-9335016-b70c9aae16/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-e7f7450-9e23c49d88/release.override.json",
+        "/opt/smartrayco-staging/finance-fase24-scheduler-20261126/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-01/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-02/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-03/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-04/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-05/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-06/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-07/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-08/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-09/release.override.json",
+        "/opt/smartrayco-staging/finance-fase26-scheduler-step-10/release.override.json",
+        "/opt/smartrayco-staging/finance-fase28-scheduler-wave1/release.override.json",
+        "/opt/smartrayco-staging/finance-fase28-scheduler-wave2/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-2aa3c0b-524948d42c/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-2bdf347-6bbcbd6d2b/release.rollback.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-0a6ce59-a32bedfb1f/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-30b3dc8-a77df26184/release.rollback.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-30b3dc8-37f18f06d6/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-3c93ed2-86e76c0319/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-a00f639-489ea7cf73/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-6389357-1932f9da4d/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-37d117a-6e09f3478e/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-fbe4ca0-f16d0d7071/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-cb9cdbf-3bcdf10fca/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-f774092-d5246effc7/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-2cab233-fe06b1afde/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-72b6651-0bf10a0561/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-6b673ba-e5539a5443/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-03e3364-fbdd0a75b1/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-b9258a8-ea7ca6471b/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-7f10b9e-c390ccfeaf/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-e6c71b5-febe3d7de6/release.override.json",
+        "/opt/smartrayco-staging/frontend-consolidado-tr069-7da4978-55bb0888b1/release.override.json"
+      ]
+    },
+    "mergedComposeChain": [
+      "/opt/smartrayco/docker-compose.onprem.yml",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-00c742c-f89ce3d1ab/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-10f5327-2b5ed7a328/release.rollback.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-10f5327-973f7c2826/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-2804c4b-b6a347dcf1/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-9335016-b70c9aae16/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-e7f7450-9e23c49d88/release.override.json",
+      "/opt/smartrayco-staging/finance-fase24-scheduler-20261126/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-01/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-02/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-03/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-04/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-05/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-06/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-07/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-08/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-09/release.override.json",
+      "/opt/smartrayco-staging/finance-fase26-scheduler-step-10/release.override.json",
+      "/opt/smartrayco-staging/finance-fase28-scheduler-wave1/release.override.json",
+      "/opt/smartrayco-staging/finance-fase28-scheduler-wave2/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-2aa3c0b-524948d42c/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-2bdf347-6bbcbd6d2b/release.rollback.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-0a6ce59-a32bedfb1f/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-30b3dc8-a77df26184/release.rollback.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-30b3dc8-37f18f06d6/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-3c93ed2-86e76c0319/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-a00f639-489ea7cf73/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-6389357-1932f9da4d/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-37d117a-6e09f3478e/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-fbe4ca0-f16d0d7071/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-cb9cdbf-3bcdf10fca/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-f774092-d5246effc7/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-2cab233-fe06b1afde/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-72b6651-0bf10a0561/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-6b673ba-e5539a5443/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-03e3364-fbdd0a75b1/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-b9258a8-ea7ca6471b/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-7f10b9e-c390ccfeaf/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-e6c71b5-febe3d7de6/release.override.json",
+      "/opt/smartrayco-staging/frontend-consolidado-tr069-7da4978-55bb0888b1/release.override.json"
+    ],
+    "remoteWrites": 0
+  },
+  "serviceComparison": {
+    "frontend": true,
+    "backend": true,
+    "caddy": true,
+    "mongo": true,
+    "genieacs": true
+  },
+  "liveSourcesAndArtifactsMatchBaseline": true,
+  "backupsCreated": false,
+  "rollbackPrepared": false,
+  "remoteBuildExecuted": false,
+  "deploymentAttempted": false,
+  "pushExecuted": false,
+  "rollbackExecuted": false,
+  "productionViewOpeningVerified": false,
+  "priorFunctionalTests": "App/router/stores reales con transporte simulado; no verificación autenticada productiva"
+}
