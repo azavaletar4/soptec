@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "base": "9539251",
+  "implementationCommit": "f31a49b",
+  "branch": "ui/detalle-cliente-20261206",
+  "typecheck": "vue-tsc -b PASS",
+  "productionBuild": "vite build PASS",
+  "previewBuild": "vite build (synthetic entry) PASS",
+  "unitTests": 41,
+  "browserChecks": 104,
+  "captures": 27,
+  "onuFilesUnchanged": true,
+  "storesRulesBackendSchemaRoutesUnchanged": true,
+  "productionBuildContainsFixture": false,
+  "remoteWrites": 0,
+  "push": false,
+  "merge": false,
+  "deploy": false
+}
