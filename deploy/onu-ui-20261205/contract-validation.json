@@ -1,0 +1,52 @@
+{
+  "result": "PASS",
+  "existingContract": true,
+  "baseCommit": "7da4978380eb9f09a6266ae86609e3938d7bcfa8",
+  "candidateCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "sourceFiles": [
+    "src/lib/__tests__/ontDetailPresentation.test.ts",
+    "src/lib/ontDetailPresentation.ts",
+    "src/views/olt/OntDetailIcon.vue",
+    "src/views/olt/OntDetailModal.vue",
+    "src/views/olt/OntZoneEditModal.vue"
+  ],
+  "compiledChanges": [
+    "assets/OltDetailView.css",
+    "assets/OltDetailView.js",
+    "assets/index.css",
+    "assets/index.js"
+  ],
+  "historicalFiles": 2006,
+  "candidateArtifacts": 147,
+  "unrelatedSourceChanges": 0,
+  "unrelatedAssetChanges": 0,
+  "remoteWrites": 0,
+  "scope": {
+    "version": 1,
+    "sourceCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+    "backendSources": [],
+    "frontendSources": [
+      "src/lib/__tests__/ontDetailPresentation.test.ts",
+      "src/lib/ontDetailPresentation.ts",
+      "src/views/olt/OntDetailIcon.vue",
+      "src/views/olt/OntDetailModal.vue",
+      "src/views/olt/OntZoneEditModal.vue"
+    ],
+    "frontendAssets": [
+      "assets/OltDetailView.css",
+      "assets/OltDetailView.js",
+      "assets/index.css",
+      "assets/index.js"
+    ],
+    "frontendGraphTransition": {
+      "before": "b16d36ed46be432e90fa00272dd03e249cd93f9796201a3fc7c5301e35cedc81",
+      "after": "78923448f1c90a1fc484caee26af6c3a6ba6141bfb9bb507cdf51462fefc655f",
+      "contentAdded": [
+        "assets/OltDetailView.css"
+      ],
+      "contentRemoved": [],
+      "manifestAdded": [],
+      "manifestRemoved": []
+    }
+  }
+}

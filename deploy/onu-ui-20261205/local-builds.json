@@ -1,0 +1,27 @@
+{
+  "result": "PASS",
+  "commit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "sourceSnapshotSha256": "57cd2372e0281bb51d332baa66eb116f04c889b4e7c2e928b870a5d0ba28e52b",
+  "output": "dist-onu-6898b0f",
+  "snapshot": "D:\\smartrayco\\.worktrees\\onu-release-lab\\6898b0f6290d4228519bf484dac37bdad1ef530e\\release-source.json",
+  "builds": [
+    {
+      "name": "canonical",
+      "manifestSha256": "6969827b82ea52d0fafdaa183f0aae7748888237fa7ab66754bb93b1a45dfce7",
+      "artifacts": 147
+    },
+    {
+      "name": "repro",
+      "manifestSha256": "6969827b82ea52d0fafdaa183f0aae7748888237fa7ab66754bb93b1a45dfce7",
+      "artifacts": 147
+    }
+  ],
+  "reproducible": true,
+  "publicConfigurationChanged": false,
+  "dependencyLayout": "../../app/node_modules",
+  "dependencyEntries": [
+    "qr-scanner",
+    "vue3-apexcharts"
+  ],
+  "remoteWrites": 0
+}

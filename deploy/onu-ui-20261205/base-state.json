@@ -1,0 +1,44 @@
+{
+  "readOnly": true,
+  "at": "2026-12-06T00:40:19.048954+00:00",
+  "services": {
+    "frontend": {
+      "id": "aeff7a04dab4eba5bc2ff2a50535e93bb584bb516a43993ce0fa745df5b00893",
+      "image": "sha256:7cf685ed99e5ca775034b8709306be60d7a03c039790f0d5b1ca5428c36f9259",
+      "tag": "smartrayco-frontend-consolidado:7da4978380eb",
+      "started": "2026-12-05T23:15:29.044766951Z",
+      "running": true
+    },
+    "backend": {
+      "id": "465bf6bdfc8dacedefe3a444ea57558c232446be839c064147894bb2f18f33d1",
+      "image": "sha256:75f6a66ed1632718b0fcfdcebf839458bd545e42ff887f61546059876e0ca662",
+      "tag": "smartrayco-backend",
+      "started": "2026-12-05T23:24:03.273822401Z",
+      "running": true
+    },
+    "caddy": {
+      "id": "7ed5980880553f2ee5e272b437c1aeb767b5de76a6dab77ec73527a65b481c41",
+      "image": "sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52",
+      "tag": "caddy:2",
+      "started": "2026-12-02T18:53:11.263643007Z",
+      "running": true
+    },
+    "mongo": {
+      "id": "4c7c46fe5845ba1bdb04f568d1b4445907970266844bcf9d9ee2bbb5546a427e",
+      "image": "sha256:4968f22d0c6c10ef29952f3e807f62872ba22b3312f25803564fbfc08255efc2",
+      "tag": "mongo:8.0",
+      "started": "2026-12-02T18:53:11.282897443Z",
+      "running": true
+    },
+    "genieacs": {
+      "id": "43341a590c2c780566e0d54bb338dd8586693b4d753184284d636caaf1020037",
+      "image": "sha256:28244054e1bfa375c67be4d1f1ec8f1a0ef7bf67a6e59ac0a70c2fcbd48f04cc",
+      "tag": "drumsergio/genieacs:1.2.16.0",
+      "started": "2026-12-02T18:53:11.271786142Z",
+      "running": true
+    }
+  },
+  "publicFrontendCommit": "7da4978380eb9f09a6266ae86609e3938d7bcfa8",
+  "publicManifestSha256": "6c3bd420b94823b635ecd085f39bcd360e99569a33271d62f2f5e10864a010fb",
+  "finalPublicManifestUnchanged": true
+}

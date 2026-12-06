@@ -1,0 +1,50 @@
+{
+  "result": "PASS",
+  "sourceCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "sourceTree": "7919ad093226c9278d91e0db3a4deb8ee05a15d4",
+  "actualAppRouterAndStores": true,
+  "componentAliases": false,
+  "transportMocked": true,
+  "realEquipmentCalls": 0,
+  "realDatabaseWrites": 0,
+  "checks": [
+    "Router real permite ADMIN autenticado en OLT",
+    "Abrir detalle desde listado real no añade consultas",
+    "Componente aprobado con histórico en ruta real",
+    "Sin desbordes en .onu-panel",
+    "Acción real: Editar información",
+    "Padre real cierra detalle y precarga editor desde store",
+    "Acción real: Cancelar",
+    "Cancelar no envía PUT",
+    "Acción real: Editar información",
+    "Cancelación conserva datos del store y del listado",
+    "Acción real: Guardar cambios",
+    "Un solo PUT por guardado, incluso con doble envío",
+    "Store/API reales conservan ruta y ocho campos de metadatos",
+    "Error HTTP simulado conserva edición y libera guardar",
+    "Acción real: Guardar cambios",
+    "Saved real devuelve al listado conservando filtro",
+    "Acción real: Editar información",
+    "Respuesta PUT actualiza store y reapertura con valores guardados",
+    "Acción real: Cancelar",
+    "SUPERADMIN y lectura actual simulada en aplicación real",
+    "Sin desbordes en .onu-panel",
+    "Acción real: Editar información",
+    "Sin desbordes en .onu-edit-panel",
+    "Acción real: Cancelar",
+    "Sin operaciones de red/equipos fuera del alcance",
+    "Recursos de fuentes externos bloqueados; sin conexiones a API/equipos",
+    "Sin excepciones del bundle real",
+    "OltDetailView real cargado desde assets de release"
+  ],
+  "loadedOltChunks": [
+    "/assets/OltDetailView-Bo9wDx2E.js",
+    "/assets/OltDetailView-uKM_M8QV.css"
+  ],
+  "errors": [],
+  "blockedExternalResources": [
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+  ],
+  "externalResponses": []
+}

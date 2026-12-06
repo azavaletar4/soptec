@@ -1,0 +1,185 @@
+{
+  "status": "PREPARACION_LOCAL_COMPLETA",
+  "visualApproval": "Ficha y editor aprobados expresamente por el propietario en esta solicitud",
+  "integrationBranch": "integration/ficha-onu-aprobada-20261205",
+  "worktree": "D:\\smartrayco\\.worktrees\\ficha-onu-integracion-20261205",
+  "baseCommit": "7da4978380eb9f09a6266ae86609e3938d7bcfa8",
+  "candidateCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "compiledTree": "7919ad093226c9278d91e0db3a4deb8ee05a15d4",
+  "candidateOutput": "dist-onu-6898b0f",
+  "frontendImage": "PENDIENTE DE BUILD REMOTO AUTORIZADO",
+  "includedRedesignCommits": [
+    {
+      "source": "4ce6a97b481cf1d34bef036276eb3fff38e2eb4d",
+      "integrated": "53b1cf7c082569b0302154edadfa067e72cd7ab6",
+      "subject": "ui(olt): mejorar presentación accesible de la ficha ONU"
+    },
+    {
+      "source": "d41ee513c53d916c012c7433bd0365196c3c91c4",
+      "integrated": "76856bd565b49e4cdc1119cfa3a3f231f9ce191b",
+      "subject": "ui(olt): acercar ficha ONU a la composición de referencia"
+    },
+    {
+      "source": "a22d1a3d1921e34858926dfb6343d14628c4b102",
+      "integrated": "8a024f09d4900775fa39704f100e91ef3c177e10",
+      "subject": "ui(olt): mejorar ventana de edición de información ONU"
+    }
+  ],
+  "supportCommits": [
+    {
+      "commit": "1820454f697f2ffb525a9bac854acee511b5cf60",
+      "subject": "test(olt): verificar integración en ruta real y preparar build aislado"
+    },
+    {
+      "commit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+      "subject": "fix(build): reproducir rutas de dependencias del publicador sin alterar fuentes"
+    }
+  ],
+  "conflicts": {
+    "files": [
+      "ESTADO_DESARROLLO.md"
+    ],
+    "resolution": "Conservada continuidad de facturaci?n/altas de la base; notas viejas de dise?o sustituidas por la entrega aprobada actual. Ning?n conflicto de aplicaci?n."
+  },
+  "scope": {
+    "frontendSources": [
+      "src/lib/__tests__/ontDetailPresentation.test.ts",
+      "src/lib/ontDetailPresentation.ts",
+      "src/views/olt/OntDetailIcon.vue",
+      "src/views/olt/OntDetailModal.vue",
+      "src/views/olt/OntZoneEditModal.vue"
+    ],
+    "compiledAssets": [
+      "assets/OltDetailView.css",
+      "assets/OltDetailView.js",
+      "assets/index.css",
+      "assets/index.js"
+    ],
+    "backendSources": [],
+    "databaseChanges": [],
+    "permissionChanges": [],
+    "networkLogicChanges": [],
+    "approvedSourceEquality": [
+      {
+        "file": "src/lib/__tests__/ontDetailPresentation.test.ts",
+        "identical": true
+      },
+      {
+        "file": "src/lib/ontDetailPresentation.ts",
+        "identical": true
+      },
+      {
+        "file": "src/views/olt/OntDetailIcon.vue",
+        "identical": true
+      },
+      {
+        "file": "src/views/olt/OntDetailModal.vue",
+        "identical": true
+      },
+      {
+        "file": "src/views/olt/OntZoneEditModal.vue",
+        "identical": true
+      }
+    ]
+  },
+  "baseValidation": {
+    "manifestSourceFiles": 385,
+    "allMatchChosenBase": true,
+    "finalPublicManifestUnchanged": true,
+    "unrelatedSourceChanges": 0,
+    "unrelatedAssetChanges": 0,
+    "preservedHistoricalFiles": 2006
+  },
+  "validation": {
+    "typecheck": "PASS",
+    "focusedUnitTests": 28,
+    "actualAppBrowserChecks": 28,
+    "actualAppRouterAndStores": true,
+    "transportMocked": true,
+    "reusedVisualAndEditorEvidence": "docs/evidencias/ficha-onu-20261205",
+    "previousDetailChecks": 69,
+    "previousEditorChecks": 48,
+    "reproducibleBuilds": 2,
+    "artifacts": 147,
+    "releaseManifestSha256": "6969827b82ea52d0fafdaa183f0aae7748888237fa7ab66754bb93b1a45dfce7",
+    "existingReleaseContract": "PASS",
+    "existingPackage": "PASS",
+    "existingLocalPrepare": "PASS"
+  },
+  "packageReceipt": "deploy/onu-ui-20261205/package-preparation.json",
+  "limitations": [
+    "No sesi?n ni datos reales de producci?n: las pruebas funcionales usan el bundle completo, router y stores reales con transporte HTTP/Supabase aislado.",
+    "No se construy? ni despleg? una imagen candidata en la VM. Prepare/build remotos y sus respaldos/rollback permanecen pendientes.",
+    "No push, merge a main, migraciones, cambios de backend ni comandos a equipos reales."
+  ],
+  "remoteWrites": 0,
+  "push": false,
+  "mergeToMain": false,
+  "deployed": false,
+  "at": "2026-12-06T01:03:11.395Z",
+  "changedFiles": [
+    "ESTADO_DESARROLLO.md",
+    "deploy/onu-ui-20261205/.gitattributes",
+    "deploy/onu-ui-20261205/base-release-manifest.json",
+    "deploy/onu-ui-20261205/base-source-check.json",
+    "deploy/onu-ui-20261205/base-state.json",
+    "deploy/onu-ui-20261205/contract-validation.json",
+    "deploy/onu-ui-20261205/local-builds.json",
+    "deploy/onu-ui-20261205/package-preparation.json",
+    "deploy/onu-ui-20261205/preparacion.json",
+    "deploy/onu-ui-20261205/release-source.json",
+    "deploy/onu-ui-20261205/respaldo-y-rollback.json",
+    "deploy/onu-ui-20261205/scope.json",
+    "docs/evidencias/ficha-onu-20261205/01-escritorio.png",
+    "docs/evidencias/ficha-onu-20261205/02-desconectada.png",
+    "docs/evidencias/ficha-onu-20261205/03-lectura-antigua.png",
+    "docs/evidencias/ficha-onu-20261205/04-consulta-en-curso.png",
+    "docs/evidencias/ficha-onu-20261205/05-consulta-error.png",
+    "docs/evidencias/ficha-onu-20261205/06-movil-resumen.png",
+    "docs/evidencias/ficha-onu-20261205/07-movil-informacion.png",
+    "docs/evidencias/ficha-onu-20261205/08-movil-acciones.png",
+    "docs/evidencias/ficha-onu-20261205/09-movil-nombres-largos.png",
+    "docs/evidencias/ficha-onu-20261205/10-movil-campos-vacios.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/01-escritorio.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/02-guardando.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/03-error.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/04-crear-zona.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/05-movil.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/06-movil-ubicacion.png",
+    "docs/evidencias/ficha-onu-20261205/editar-informacion/resultado.json",
+    "docs/evidencias/ficha-onu-20261205/integracion/01-ruta-real-escritorio-guardada.png",
+    "docs/evidencias/ficha-onu-20261205/integracion/02-editor-real-escritorio.png",
+    "docs/evidencias/ficha-onu-20261205/integracion/03-ruta-real-movil-actual.png",
+    "docs/evidencias/ficha-onu-20261205/integracion/04-editor-real-movil.png",
+    "docs/evidencias/ficha-onu-20261205/integracion/resultado.json",
+    "docs/evidencias/ficha-onu-20261205/resultado.json",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/01-escritorio-guardada.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/02-escritorio-actual.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/03-movil-guardada.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/04-movil-actual.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/05-desconectada.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/06-lectura-antigua.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/07-consulta-en-curso.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/08-consulta-error.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/09-movil-detalles.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/10-movil-nombres-largos.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/11-movil-campos-vacios.png",
+    "docs/evidencias/ficha-onu-20261205/revision-visual/resultado.json",
+    "scripts/onu-detail-preview.mjs",
+    "scripts/onu-integration-build.mjs",
+    "scripts/onu-integration-contract.cjs",
+    "scripts/prepare-onu-package.mjs",
+    "scripts/tests/onu-detail-browser.mjs",
+    "scripts/tests/onu-detail-fixture.mjs",
+    "scripts/tests/onu-detail-mocks.mjs",
+    "scripts/tests/onu-detail-preview.html",
+    "scripts/tests/onu-edit-browser.mjs",
+    "scripts/tests/onu-integrated-browser.mjs",
+    "scripts/tests/onu-integrated-transport.cjs",
+    "src/lib/__tests__/ontDetailPresentation.test.ts",
+    "src/lib/ontDetailPresentation.ts",
+    "src/views/olt/OntDetailIcon.vue",
+    "src/views/olt/OntDetailModal.vue",
+    "src/views/olt/OntZoneEditModal.vue"
+  ]
+}

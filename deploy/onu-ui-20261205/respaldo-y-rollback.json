@@ -1,0 +1,58 @@
+{
+  "candidateCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "notExecuted": true,
+  "preconditions": [
+    "Autorizaci?n posterior para publicaci?n y operaciones remotas.",
+    "Respaldar el candidato en GitHub por el procedimiento normal solo cuando el propietario autorice el push; no se hizo en esta preparaci?n.",
+    "Reverificar commit/fuentes/configuraci?n del frontend activo antes de prepare; si difiere de 7da4978, detener y reconstruir la integraci?n.",
+    "Conservar el mismo scope, snapshot y hashes de paquete; frontend es el ?nico servicio declarado."
+  ],
+  "baselineFrontend": {
+    "id": "aeff7a04dab4eba5bc2ff2a50535e93bb584bb516a43993ce0fa745df5b00893",
+    "image": "sha256:7cf685ed99e5ca775034b8709306be60d7a03c039790f0d5b1ca5428c36f9259",
+    "tag": "smartrayco-frontend-consolidado:7da4978380eb",
+    "started": "2026-12-05T23:15:29.044766951Z",
+    "running": true
+  },
+  "plannedFrontendTag": "smartrayco-frontend-consolidado:6898b0f6290d",
+  "plannedRollbackTag": "smartrayco-consolidado-frontend-rollback:6898b0f-bdf4d414eb",
+  "plannedStage": "/opt/smartrayco-staging/frontend-consolidado-tr069-6898b0f-bdf4d414eb",
+  "steps": [
+    {
+      "action": "prepare",
+      "command": "node scripts/frontend-consolidation-release.cjs prepare --scope deploy/onu-ui-20261205/scope.json --snapshot deploy/onu-ui-20261205/release-source.json",
+      "executed": false,
+      "purpose": "El publicador valida fuentes/configuraci?n, guarda im?genes anterior frontend/backend y hashes, conserva Compose efectivo, crea y verifica tags/override de rollback sin recrear servicios."
+    },
+    {
+      "action": "build",
+      "command": "node scripts/frontend-consolidation-release.cjs build --scope deploy/onu-ui-20261205/scope.json --snapshot deploy/onu-ui-20261205/release-source.json",
+      "executed": false,
+      "purpose": "Doble build remoto usando im?genes de respaldo como base; exige reproducibilidad, alcance exacto, conservaci?n de nginx/backend/entorno y guarda candidato. Sin desplegar."
+    },
+    {
+      "action": "deploy",
+      "command": "node scripts/frontend-consolidation-release.cjs deploy --scope deploy/onu-ui-20261205/scope.json --snapshot deploy/onu-ui-20261205/release-source.json",
+      "executed": false,
+      "purpose": "Solo con autorizaci?n posterior. Promueve ?nicamente frontend con --no-deps --no-build --pull never. Backend, Caddy, Mongo y GenieACS deben conservar identidad y arranque."
+    },
+    {
+      "action": "verify",
+      "command": "node scripts/frontend-consolidation-release.cjs verify --scope deploy/onu-ui-20261205/scope.json --snapshot deploy/onu-ui-20261205/release-source.json",
+      "executed": false,
+      "purpose": "Despu?s del despliegue autorizado, valida manifiesto/artefactos, rutas, 401 y servicios conservados. Verificaci?n funcional autorizada sin comandos a OLT."
+    },
+    {
+      "action": "rollback",
+      "command": "node scripts/frontend-consolidation-release.cjs rollback --scope deploy/onu-ui-20261205/scope.json --snapshot deploy/onu-ui-20261205/release-source.json",
+      "executed": false,
+      "purpose": "Solo si se requiere y autoriza: usa exclusivamente el override/tag de respaldo verificado por prepare; restaura frontend anterior y compara sus archivos/configuraci?n. No SQL ni backend."
+    }
+  ],
+  "backupsCreated": false,
+  "rollbackTestedInProduction": false,
+  "rollbackExecuted": false,
+  "sqlRequired": false,
+  "workingDirectory": "D:\\smartrayco\\.worktrees\\ficha-onu-integracion-20261205",
+  "sourcePackage": "scripts/inventory-auth-lab/runtime/consolidation-release/frontend-consolidado-tr069-6898b0f-bdf4d414eb/source.tar"
+}

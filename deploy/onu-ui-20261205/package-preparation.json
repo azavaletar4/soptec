@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "candidateCommit": "6898b0f6290d4228519bf484dac37bdad1ef530e",
+  "localOnly": true,
+  "package": "scripts/inventory-auth-lab/runtime/consolidation-release/frontend-consolidado-tr069-6898b0f-bdf4d414eb/package.json",
+  "packageManifestSha256": "cf17438261715b651b1317a3cab75d757d35d83aaa27c5ce13381d1a83eacc16",
+  "toolHash": "bdf4d414eb683982fe871b7702148f100e70e7b9dcadcfebb5c230b904db7300",
+  "stage": "/opt/smartrayco-staging/frontend-consolidado-tr069-6898b0f-bdf4d414eb",
+  "files": {
+    "source.tar": "731e41460b0ce2d947b3e5fd7aff06ed5e69737e21f3d677bd50a065e36a024b",
+    "input.json": "a7e7c734db22df65ffce3ca9a21588d9ffedd21dd2fac876ca5c7b1d3b083490"
+  },
+  "localPrepareVerified": true,
+  "productionPrepareExecuted": false,
+  "productionBuildExecuted": false,
+  "backupsCreated": false,
+  "rollbackExecuted": false,
+  "remoteWrites": 0
+}
