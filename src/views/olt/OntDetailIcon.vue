@@ -1,6 +1,8 @@
 <script setup lang="ts">
-defineProps<{ name: 'close' | 'signal' | 'edit' | 'config' | 'link' | 'network' | 'check' }>();
+defineProps<{ name: 'close' | 'signal' | 'edit' | 'config' | 'link' | 'network' | 'check' | 'onu' | 'back' }>();
 const paths = {
+  onu: 'M6 14h12a2 2 0 0 1 2 2v4H4v-4a2 2 0 0 1 2-2ZM12 14V9M9 9a4 4 0 0 1 6 0M6 6a8 8 0 0 1 12 0',
+  back: 'm14 5-7 7 7 7',
   close: 'm6 6 12 12M6 18 18 6',
   signal: 'M3 12h4l3-8 4 16 3-8h4',
   edit: 'm16 3 5 5-12 12H4v-5L16 3ZM13 6l5 5',

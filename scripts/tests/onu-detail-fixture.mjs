@@ -2,15 +2,21 @@ import { createApp, h, nextTick } from 'vue';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import OntDetailModal from '../../src/views/olt/OntDetailModal.vue';
 import '../../src/style.css';
-import { state, auth, calls, device, scenario, settleSignal } from './onu-detail-mocks.mjs';
+// Mismo alias que el componente: una sola instancia del mock también en Windows.
+import { state, auth, calls, device, scenario, settleSignal } from '@/stores/olt';
 
 scenario();
+// Identificación visible solo en el laboratorio; no forma parte del componente.
+const previewStyle = document.createElement('style');
+previewStyle.textContent = '.onu-mock-banner{position:fixed;inset:0 0 auto;z-index:80;pointer-events:none;background:#0f172a;color:#e2e8f0;text-align:center;padding:4px 8px;font:11px/16px system-ui}body .onu-overlay.onu-overlay{padding-top:42px}body .onu-panel.onu-panel{max-height:calc(100dvh - 54px)}';
+document.head.append(previewStyle);
 const router = createRouter({ history: createMemoryHistory(), routes: [
   { path: '/', component: { render: () => null } },
   { path: '/clientes/:id', name: 'cliente-detalle', component: { render: () => null } },
   { path: '/clientes/:id/servicios/:contractId', name: 'cliente-servicio-detalle', component: { render: () => null } },
 ] });
 const App = { render() { return h('main', { style: 'padding:24px;background:#eef2f7;min-height:100vh;' }, [
+  h('div', { class: 'onu-mock-banner' }, 'Vista previa con mocks · datos sintéticos · sin conexión a equipos'),
   h('h1', { style: 'font-size:20px;font-weight:700' }, 'Ficha ONU · vista previa local'),
   h('p', { style: 'margin:8px 0 16px;font-size:13px;' }, 'Datos sintéticos · sin conexión a equipos ni producción'),
   h('label', ['Escenario: ', h('select', { id: 'scenario', value: state.scenario, onChange: async e => { state.open = false; scenario(e.target.value); await nextTick(); state.open = true; }, style: 'padding:8px;margin:8px;' },

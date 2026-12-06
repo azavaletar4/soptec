@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const output = 'docs/evidencias/ficha-onu-20261205';
+const output = 'docs/evidencias/ficha-onu-20261205/revision-visual';
 await mkdir(output, { recursive: true });
 const config = fixtureConfig();
 // Artefacto estático: HMR u optimización de otro Vite local no interrumpen la prueba.
@@ -67,19 +67,25 @@ try {
     const failures = await evaluate(`Array.from(document.querySelectorAll('.onu-panel, .onu-panel *')).filter(e=>e.getClientRects().length && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 2 && !['PRE'].includes(e.tagName)).map(e=>e.className).slice(0,8)`);
     check(failures.length === 0, label + ': sin desbordes ' + failures.join(','));
   };
-  await viewport(1440, 1080);
+  const actionsVisible = async label => {
+    check(await evaluate(`Array.from(document.querySelectorAll('.onu-actions button')).every(b=>{const r=b.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth})`), label);
+  };
+  await viewport(1366, 768);
   await c('Page.navigate', { url: base + 'scripts/tests/onu-detail-preview.html' });
   await until('window.ready===true');
   check(await evaluate('harness.calls.length===0'), 'Abrir ficha no consulta equipos');
-  check((await text()).includes('Sin lectura actual'), 'Ausencia de señal actual explícita');
-  check((await text()).includes('Lectura guardada · no es una medición actual'), 'Advertencia histórica conservada');
+  check((await text()).includes('-17.45 dBm') && (await text()).includes('2.04 dBm'), 'Sin lectura actual muestra valores guardados sin inventar');
+  check((await text()).includes('Última lectura guardada') && (await text()).includes('No es una medición actual'), 'Advertencia histórica compacta y explícita');
   check((await text()).includes('3:54 p.'), 'Fecha histórica en Lima aun con navegador en Tokio');
   check(!/T20:54|\+00:00/.test(await text()), 'Sin ISO crudo en pantalla');
   check(!(await text()).includes('Rx OLT'), 'No confunde Tx ONU con Rx OLT');
   check(!(await text()).includes('300/300 Mbps'), 'Perfil no se interpreta como velocidad');
   check(await evaluate('document.querySelector(".onu-service-overview").textContent.includes("Mariana Torres de la Cruz") && document.querySelector(".onu-service-overview").textContent.includes("SMARTOLT-300M-UP")'), 'Resumen operativo incluye cliente vinculado y perfil literal');
   check(await evaluate('[...document.querySelectorAll(".onu-client-links a")].map(a=>a.getAttribute("href")).join("|")==="/clientes/client-synthetic|/clientes/client-synthetic/servicios/contract-synthetic"'), 'Enlaces usan cliente y contrato existentes exactos');
-  await noOverflow('Escritorio 1440'); await shot('01-escritorio');
+  check(await evaluate('document.querySelector(".onu-operational").getBoundingClientRect().height<210'), 'Resumen guardado compacto en escritorio');
+  check(await evaluate('document.querySelectorAll(".onu-heading h2").length===1 && document.querySelectorAll(".onu-equipment-icon").length===1'), 'Identidad protagonista con icono y serial único');
+  check(await evaluate('document.querySelectorAll(".onu-info-grid, .onu-footer").length===0'), 'Sin tres tarjetas de datos ni pie fijo');
+  await noOverflow('Escritorio 1366×768'); await actionsVisible('Acciones visibles sin desplazarse a 1366×768'); await shot('01-escritorio-guardada');
 
   check(await evaluate('document.activeElement===document.querySelector(".onu-panel")'), 'Foco inicial en diálogo');
   await c('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
@@ -95,22 +101,24 @@ try {
 
   await show('actual');
   check((await text()).includes('-22.29 dBm') && (await text()).includes('2.04 dBm'), 'Rx y Tx de ONU se muestran por separado');
+  check(!(await text()).includes('Última lectura guardada') && !(await text()).includes('-17.45'), 'Lectura actual sustituye guardada sin duplicar ni mezclar');
+  await actionsVisible('Acciones visibles con lectura actual a 1366×768'); await shot('02-escritorio-actual');
   check(await evaluate('document.querySelector(".onu-power strong").classList.contains("tone-healthy")'), 'Rx saludable usa color verde');
   await show('baja');
   check(await evaluate('document.querySelector(".onu-power strong").classList.contains("tone-warning")'), 'Señal bajo umbral existente usa ámbar');
   await show('desconectada');
   check((await text()).includes('Desconectada'), 'Equipo desconectado');
-  await shot('02-desconectada');
+  await shot('05-desconectada');
   await show('deshabilitada');
   check((await text()).includes('Deshabilitada administrativamente') && !(await text()).includes('En línea'), 'Estado administrativo tiene prioridad');
   await show('antigua');
-  check((await text()).includes('No confirmado') && (await text()).includes('Sin lectura actual'), 'Evidencia vencida no aparenta estado ni señal actual');
+  check((await text()).includes('No confirmado') && (await text()).includes('Última lectura guardada'), 'Evidencia vencida no aparenta estado ni señal actual');
   check((await text()).includes('hace 2 d'), 'Antigüedad conservada al abrir');
-  await shot('03-lectura-antigua');
+  await shot('06-lectura-antigua');
   await show('actual');
   await evaluate('harness.state.clock += 61000');
   await until('document.querySelector(".onu-state").textContent.includes("No confirmado")');
-  check((await text()).includes('Sin lectura actual'), 'Lectura caduca con ficha abierta sin red');
+  check((await text()).includes('Última lectura guardada') && !(await text()).includes('-22.29'), 'Lectura caduca con ficha abierta sin red');
 
   await show('guardada');
   await evaluate('harness.state.signalMode="pending";harness.calls.length=0');
@@ -118,12 +126,12 @@ try {
   check(await evaluate('[...document.querySelectorAll("button")].some(b=>b.disabled&&b.textContent.includes("Consultando"))'), 'Consulta muestra carga y bloquea doble clic');
   await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Consultando")).click()');
   check(await evaluate('harness.calls.filter(c=>c.method==="getSignal").length===1'), 'Solo una consulta durante carga');
-  await shot('04-consulta-en-curso');
+  await shot('07-consulta-en-curso');
   await evaluate('harness.settleSignal(true)');
   await until('document.querySelector(".onu-error")!==null');
   check((await text()).includes('No se pudo consultar la señal'), 'Error visible y legible');
   check(await evaluate('[...document.querySelectorAll("button")].some(b=>!b.disabled&&b.textContent.trim()==="Consultar señal")'), 'Error libera botón para reintento');
-  await shot('05-consulta-error');
+  await shot('08-consulta-error');
   await evaluate('harness.state.signalMode="success"'); await click('Consultar señal');
   await until('document.querySelector(".onu-power strong").textContent.includes("-22.29")');
   check(await evaluate('harness.calls.filter(c=>c.method==="getSignal").length===2'), 'Reintento manual exitoso');
@@ -132,6 +140,7 @@ try {
   await show('vacia', 'TECNICO_RED');
   check(!(await text()).includes('Habilitar TR-069') && !(await text()).includes('Vincular a cliente'), 'TECNICO_RED conserva restricciones administrativas');
   check((await text()).includes('Pendiente de vincular') && (await text()).includes('Sin dirección registrada'), 'Campos vacíos sin datos inventados');
+  check(await evaluate('[...document.querySelectorAll(".onu-power strong")].every(n=>n.textContent==="Sin datos")'), 'Sin lecturas actuales ni históricas muestra Sin datos');
   check(await evaluate('document.querySelector("form")===null'), 'WAN no exige campos en flujo habitual');
   await click('Configurar WAN/PPPoE desde la OLT');
   check(await evaluate('document.querySelectorAll("form input").length===3 && [...document.querySelectorAll("form input")].every(i=>i.value==="")'), 'Formulario avanzado existente separado y sin credenciales');
@@ -174,18 +183,18 @@ try {
   for (const width of [320, 390, 768, 1366]) {
     await viewport(width, width < 641 ? 844 : 1000); await show('larga'); await noOverflow('Nombre y perfil largos ' + width);
   }
-  await viewport(390, 844); await show('guardada'); await shot('06-movil-resumen');
-  await evaluate('document.querySelector(".onu-content").scrollTop=430'); await shot('07-movil-informacion');
-  await evaluate('document.querySelector(".onu-content").scrollTop=9999'); await shot('08-movil-acciones');
-  await show('larga'); await noOverflow('Móvil largo'); await shot('09-movil-nombres-largos');
-  await show('vacia'); await noOverflow('Móvil vacío'); await shot('10-movil-campos-vacios');
+  await viewport(390, 844); await show('guardada'); await actionsVisible('Acciones visibles al abrir en móvil'); await shot('03-movil-guardada');
+  await show('actual'); await actionsVisible('Acciones visibles con lectura actual en móvil'); await shot('04-movil-actual');
+  await show('guardada'); await evaluate('document.querySelector(".onu-content").scrollTop=9999'); await shot('09-movil-detalles');
+  await show('larga'); await noOverflow('Móvil largo'); await shot('10-movil-nombres-largos');
+  await show('vacia'); await noOverflow('Móvil vacío'); await shot('11-movil-campos-vacios');
   await viewport(768, 1000); await show('guardada'); await noOverflow('Tableta');
   check(errors.length === 0, 'Sin excepciones del navegador');
   check(external.length === 0, 'Cero solicitudes a redes externas o API');
-  await writeFile(join(output, 'resultado.json'), JSON.stringify({ result: 'PASS', synthetic: true, baseCommit: 'b3c4b2f', timezoneBrowser: 'Asia/Tokyo',
+  await writeFile(join(output, 'resultado.json'), JSON.stringify({ result: 'PASS', designApproval: 'PENDIENTE DE REVISIÓN VISUAL DEL PROPIETARIO', synthetic: true, baseCommit: '4ce6a97', timezoneBrowser: 'Asia/Tokyo',
     sourceFiles: ['src/views/olt/OntDetailModal.vue', 'src/views/olt/OntDetailIcon.vue', 'src/lib/ontDetailPresentation.ts', 'src/lib/__tests__/ontDetailPresentation.test.ts', 'scripts/onu-detail-preview.mjs', 'scripts/tests/onu-detail-preview.html', 'scripts/tests/onu-detail-fixture.mjs', 'scripts/tests/onu-detail-mocks.mjs', 'scripts/tests/onu-detail-browser.mjs', 'ESTADO_DESARROLLO.md'],
     evidenceDirectory: output, checks, browserErrors: errors, externalRequests: external, realEquipmentCalls: 0 }, null, 2) + '\n');
-  console.log(`ONU_DETAIL_PASS: ${checks.length} comprobaciones; 10 capturas; cero llamadas reales`);
+  console.log(`ONU_DETAIL_PASS: ${checks.length} comprobaciones; 11 capturas con mocks; cero llamadas reales; diseño pendiente de revisión visual`);
 } catch (error) {
   console.error('Último paso:', lastStep); console.error(JSON.stringify(errors)); throw error;
 } finally {

@@ -24,3 +24,13 @@ export function ontRxTone(value: number | null): 'muted' | 'warning' | 'healthy'
   // Mismo umbral operativo existente de OltDetailView / LOW_SIGNAL_THRESHOLD_DBM.
   return value < -27 ? 'warning' : 'healthy';
 }
+
+type ReadingValues = { rxPower?: unknown; txPower?: unknown; at?: unknown };
+export function selectOntDetailReading(current: ReadingValues, historical?: ReadingValues) {
+  const power = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const rx = power(current.rxPower), tx = power(current.txPower);
+  if (rx !== null || tx !== null) return { kind: 'current' as const, rx, tx, at: current.at };
+  const savedRx = power(historical?.rxPower), savedTx = power(historical?.txPower);
+  if (savedRx !== null || savedTx !== null) return { kind: 'saved' as const, rx: savedRx, tx: savedTx, at: historical?.at };
+  return { kind: 'none' as const, rx: null, tx: null, at: null };
+}

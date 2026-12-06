@@ -4,11 +4,18 @@ import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 export function fixtureConfig() {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const mocks = resolve(root, 'scripts/tests/onu-detail-mocks.mjs');
-  return { configFile: false, envFile: false, root, plugins: [vue(), tailwindcss()],
-    resolve: { alias: [ { find: '@/stores/olt', replacement: mocks }, { find: '@/stores/auth', replacement: mocks }, { find: '@', replacement: resolve(root, 'src') } ] },
+  const mocks = resolve(root, 'scripts/tests/onu-detail-mocks.mjs').replaceAll('\\', '/');
+  // ID único: evita duplicar el estado del laboratorio por casing/rutas Windows.
+  const mockId = '\0onu-detail-mocks';
+  return { configFile: false, envFile: false, root, plugins: [vue(), tailwindcss(), {
+    name: 'onu-detail-isolated-mocks',
+    resolveId(id) { if (id === mockId) return mockId; },
+    load(id) { if (id === mockId) return readFileSync(mocks, 'utf8'); },
+  }],
+    resolve: { alias: [ { find: '@/stores/olt', replacement: mockId }, { find: '@/stores/auth', replacement: mockId }, { find: '@', replacement: resolve(root, 'src') } ] },
     server: { host: '127.0.0.1', port: 5188, strictPort: true, proxy: {} },
   };
 }
