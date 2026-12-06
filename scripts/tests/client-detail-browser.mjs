@@ -5,15 +5,15 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { runClientControlChecks } from './client-control-checks.mjs';
 import { runClientFinalChecks } from './client-final-checks.mjs';
-const base='http://127.0.0.1:5196', output=process.env.CLIENT_DETAIL_OUTPUT || 'docs/evidencias/detalle-cliente-20261206';
+const base='http://127.0.0.1:5297', output=process.env.CLIENT_DETAIL_OUTPUT || 'docs/evidencias/detalle-cliente-20261206';
 await mkdir(output,{recursive:true});
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--disable-extensions','--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1;localhost','--remote-debugging-port=0','--user-data-dir='+await mkdtemp(join(tmpdir(),'rayco-client-')),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
-let ws, sequence=0, lastStep='inicio'; const pending=new Map(),errors=[],external=[],checks=[],dialogs=[];
+let ws, sequence=0, lastStep='inicio', acceptNextDialog=false; const pending=new Map(),errors=[],external=[],checks=[],dialogs=[];
 const check=(value,label)=>{assert(value,label);checks.push(label);};
 try {
   const endpoint=await new Promise((resolve,reject)=>{let log='';const timer=setTimeout(()=>reject(Error('Chrome timeout')),20000);chrome.stderr.on('data',b=>{log+=b;const m=log.match(/DevTools listening on (ws:\/\/\S+)/);if(m){clearTimeout(timer);resolve(m[1]);}});chrome.on('error',reject);});
   ws=new WebSocket(endpoint);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);if(m.method==='Network.requestWillBeSent'){const u=m.params.request.url;if(!u.startsWith(base)&&!u.startsWith('data:'))external.push(u);}if(m.method==='Page.javascriptDialogOpening'){dialogs.push(m.params);ws.send(JSON.stringify({id:++sequence,method:'Page.handleJavaScriptDialog',params:{accept:false},sessionId:m.sessionId}));}};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);if(m.method==='Network.requestWillBeSent'){const u=m.params.request.url;if(!u.startsWith(base)&&!u.startsWith('data:'))external.push(u);}if(m.method==='Page.javascriptDialogOpening'){dialogs.push(m.params);const accept=acceptNextDialog;acceptNextDialog=false;ws.send(JSON.stringify({id:++sequence,method:'Page.handleJavaScriptDialog',params:{accept},sessionId:m.sessionId}));}};
   const send=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++sequence;const timer=setTimeout(()=>reject(Error('CDP timeout '+method)),20000);pending.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject});ws.send(JSON.stringify({id,method,params,sessionId}));});
   const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
   const c=(method,params={})=>send(method,params,sessionId);
@@ -40,7 +40,11 @@ try {
   check(await evaluate('location.pathname.endsWith("/"+__clientLab.id(4))'),'Enter abre la ruta real del contrato');
   for(const name of ['resumen','datos','ubicacion','facturacion','fotos','soporte']){
     await tab(name);
-    if(name==='facturacion')await until('document.body.innerText.includes("Pendiente en facturas del contrato")&&!document.body.innerText.includes("Consultando estado financiero")');
+    if(name==='facturacion'){
+      await until('document.body.innerText.includes("Pendiente en facturas del contrato")&&!document.body.innerText.includes("Consultando estado financiero")');
+      // Hallazgo corregido: la carga inicial de descuentos (onMounted) ya no depende de crear uno nuevo primero.
+      check(await evaluate('document.querySelector(".client-discounts-list").textContent.includes("Compensación por avería previa")'),'Descuento existente se muestra ya en la carga inicial, sin crear uno nuevo primero');
+    }
     if(name==='fotos')await until('!!document.querySelector(".client-gallery img")&&document.querySelector(".client-gallery img").complete');
     await noOverflow('escritorio '+name);await shot('02-'+name+'-escritorio');await shot('03-'+name+'-completa',true);
   }
@@ -66,14 +70,40 @@ try {
   check(await evaluate('document.body.innerText.includes("DEMO-ROUTER-2")&&document.body.innerText.includes("ZTEGDEMO0002")'),'Segundo contrato: formulario, ONT e inventario propios');
   await tab('ubicacion');check(await evaluate('document.getElementById("service-installation_reference").value==="Frente al mercado central"'),'Segundo contrato no hereda borradores ni ubicación');
   await tab('facturacion');await until('document.body.innerText.includes("S/ 129.00")');check(await evaluate('document.body.innerText.includes("FAC-DEMO-002")&&!document.body.innerText.includes("FAC-DEMO-001")'),'Facturas aisladas por contrato');
+  await until('!document.querySelector(".client-discounts-list p")?.textContent.includes("Cargando")');
+  check(await evaluate('document.querySelector(".client-discounts-list").textContent.includes("Sin descuentos pendientes")&&!document.querySelector(".client-discounts-list").textContent.includes("Compensación por avería previa")'),'Cambiar de contrato no cruza los descuentos del contrato anterior (lista vacía real, no prestada)');
   await tab('fotos');await until('!!document.querySelector(".client-gallery img")');check(await evaluate('document.querySelector(".client-gallery img").src.includes(__clientLab.id(5))'),'Foto del segundo contrato');
   await tab('soporte');check(await evaluate('document.body.innerText.includes("Revisión de servicio en el local")&&!document.body.innerText.includes("Revisión de señal en segundo piso")'),'Tickets del segundo contrato');
   check(await evaluate('document.querySelector("a[href*=contract_id]").href.includes(__clientLab.id(5))'),'Nuevo ticket conserva alcance del contrato');
+  // Hallazgo corregido: error real de descuentos nunca se confunde con "sin pendientes"; Reintentar recupera la lista.
+  await evaluate('__clientLab.failDiscounts=true');
+  await evaluate('__clientLab.router.push("/clientes/"+__clientLab.id(3)+"/servicios/"+__clientLab.id(4))');
+  await until('location.pathname.endsWith("/"+__clientLab.id(4))&&!!document.querySelector(".client-tabs")');
+  await tab('facturacion');await until('document.querySelector(".client-discounts-list")?.textContent.includes("Reintentar")');
+  check(await evaluate('!document.querySelector(".client-discounts-list").textContent.includes("Sin descuentos pendientes")'),'Error de descuentos nunca se presenta como "sin pendientes"');
+  await evaluate('__clientLab.failDiscounts=false');await click('Reintentar');
+  await until('document.body.innerText.includes("Compensación por avería previa")');
+  check(true,'Reintentar tras el error recupera la lista real de descuentos');
   await open('single');await until('!!document.querySelector(".client-tabs")');check(await evaluate('!location.pathname.includes("servicios")&&!document.querySelector(".client-service-choice")'),'Un servicio: acceso directo sin pantalla intermedia');
   await tab('datos');await evaluate('document.getElementById("service-tab-datos").focus()');await c('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});await until('document.activeElement.id==="service-tab-ubicacion"');check(true,'Teclado: flechas cambian pestaña y foco');
   await tab('datos');await fill('service-monthly_fee','99');
-  // El comportamiento previo no advierte al salir; se documenta y se conserva.
-  await evaluate('__clientLab.router.push("/clientes/"+__clientLab.id(3)+"/servicios/"+__clientLab.id(4))');await until('location.pathname.includes("servicios")&&!!document.querySelector(".client-tabs")');await tab('datos');await until('document.getElementById("service-monthly_fee").value==="79"');check(true,'Salir descarta borradores como en la base; sin nueva regla de navegación');
+  // Hallazgo corregido: salir con cambios sin guardar pide confirmación (onBeforeRouteLeave).
+  const dialogsBeforeExit=dialogs.length;
+  await evaluate('__clientLab.router.push("/clientes/"+__clientLab.id(3)+"/servicios/"+__clientLab.id(4))');
+  await new Promise(r=>setTimeout(r,200));
+  check(dialogs.length===dialogsBeforeExit+1&&dialogs.at(-1).message.includes('cambios sin guardar'),'Salir con borrador pide confirmación con mensaje claro');
+  check(await evaluate('document.getElementById("service-monthly_fee").value==="99"&&!location.pathname.includes("servicios")'),'Cancelar la salida (dialogo rechazado) conserva el borrador y la ruta actual');
+  acceptNextDialog=true;
+  await evaluate('__clientLab.router.push("/clientes/"+__clientLab.id(3)+"/servicios/"+__clientLab.id(4))');
+  await until('location.pathname.includes("servicios")&&!!document.querySelector(".client-tabs")');
+  await tab('datos');await until('document.getElementById("service-monthly_fee").value==="79"');
+  check(true,'Confirmar la salida descarta el borrador tras advertir (ya no es silencioso)');
+  await fill('service-monthly_fee','91');const dialogsBeforeTab=dialogs.length;await tab('ubicacion');await tab('datos');
+  check(dialogs.length===dialogsBeforeTab&&await evaluate('document.getElementById("service-monthly_fee").value==="91"'),'Cambiar de pestaña con el mismo borrador nunca pide confirmación');
+  // Deja el borrador limpio (coincide con el valor guardado) antes de seguir con el resto
+  // de la prueba, por prolijidad: no afecta la protección, que solo aplica a la navegación
+  // del router de Vue (onBeforeRouteLeave), nunca a las recargas reales de página (open()).
+  await fill('service-monthly_fee','79');
   for(const scenario of ['incomplete','courtesy','courtesy-reconciled','unreconciled','debt','courtesy-debt','unreconciled-debt']){
     await open(scenario);await tab('facturacion');await until('document.body.innerText.includes("Pendiente en facturas del contrato")&&!document.body.innerText.includes("Consultando estado financiero")');
     check(await evaluate('!document.body.innerText.includes("no se muestra deuda")&&!document.body.innerText.includes("Deuda pendiente S/ 0")'),'Presentación financiera coherente: '+scenario);

@@ -23,8 +23,8 @@ export function installTransport() {
   const onts = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(80+i), client_id: client.id, contract_id: c.id, zone_id: c.zone_id, serial: 'ZTEGDEMO000' + (i+1), status: 'unknown', tcont_profile: 'DEMO-UP-' + (i ? 600 : 300), traffic_profile: 'DEMO-DOWN-' + (i ? 600 : 300) }));
   const tickets = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(90+i), contract_id: c.id, ticket_number: 'TK-DEMO-00'+(i+1), title: i ? 'Revisión de servicio en el local' : 'Revisión de señal en segundo piso', status: 'open', created_at: '2026-12-05T16:30:00Z' }));
   const equipmentPhotos = scenario === 'incomplete' ? [] : contracts.flatMap((c,i) => ['modem','tv_box'].map((type,j) => ({ id: id(120+i*2+j), client_id: client.id, contract_id: c.id, equipment_type: type, storage_path: 'demo/'+c.id+'/equipment-'+type+'.svg', status: 'approved' })));
-  const discounts = [];
-  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, invoices, history: { payments: [], adjustments: [], audit: [] }, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false, discountMode: 'success', equipmentMode: 'success', failEquipmentLoad: false };
+  const discounts = scenario === 'multiple' ? [{ id: id(140), client_id: client.id, contract_id: contracts[0].id, estado: 'pendiente', monto: 15, motivo: 'Compensación por avería previa', created_at: '2026-12-01T12:00:00Z' }] : [];
+  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, invoices, history: { payments: [], adjustments: [], audit: [] }, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false, discountMode: 'success', equipmentMode: 'success', failEquipmentLoad: false, failDiscounts: false };
   const json = (v, status = 200, head = false) => new Response(head ? null : JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json', 'Content-Range': '0-' + Math.max(0,(Array.isArray(v) ? v.length : 1)-1) + '/' + (Array.isArray(v) ? v.length : 1) } });
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
@@ -78,7 +78,7 @@ export function installTransport() {
       if (table === 'invoices') return lab.failInvoices ? json({ message: 'Facturas no disponibles' }, 500) : json(match(invoices));
       if (table === 'client_photos') return json(scenario === 'incomplete' ? [] : [{ id: id(110), contract_id: contractId, client_id: client.id, category: 'facade', storage_path: 'demo/'+contractId+'/facade.svg' }]);
       if (table === 'client_equipment_photos') return lab.failEquipmentLoad ? json({ message: 'Fotos de equipos no disponibles' }, 500) : json(match(equipmentPhotos));
-      if (table === 'descuentos_compensacion') return json(discounts);
+      if (table === 'descuentos_compensacion') return lab.failDiscounts ? json({ message: 'Descuentos no disponibles en laboratorio' }, 500) : json(discounts);
       return json([],200,method === 'HEAD');
     }
     if (path.includes('/storage/v1/object/sign/')) return json({ signedURL: '/object/public/synthetic/facade.svg?contract='+path.split('/').at(-2)+(path.includes('/equipment-')?'&kind=equipment':'') });

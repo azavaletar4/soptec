@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useOntEvidenceClock } from '@/composables/useOntEvidenceClock';
 import { enforceOntEvidence } from '@/lib/ontTelemetryEvidence';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import ClientIdentityHeader from '@/components/clientes/ClientIdentityHeader.vue';
 import ClientPreferenceSwitch from '@/components/clientes/ClientPreferenceSwitch.vue';
@@ -298,7 +298,26 @@ function fillFormFromContract(c: ServiceContract) {
   napId.value = findContractNapId(c.id);
   loadSecretsForModal(contractForm.value.mikrotik_device_id);
   loadPppProfilesForModal(contractForm.value.mikrotik_device_id);
+  markContractFormClean();
 }
+
+// ---- Proteccion de salida sin guardar (Datos del servicio / Ubicacion) ----
+// Solo contractForm: las operaciones de equipos/fotos/IPTV/descuentos ya se
+// guardan de inmediato con sus propios handlers y no entran en este borrador.
+const contractFormSnapshot = ref<string | null>(null);
+function markContractFormClean() {
+  contractFormSnapshot.value = JSON.stringify(contractForm.value);
+}
+const isContractFormDirty = computed(
+  () => contractFormSnapshot.value !== null && JSON.stringify(contractForm.value) !== contractFormSnapshot.value,
+);
+const UNSAVED_CHANGES_MESSAGE =
+  'Tienes cambios sin guardar en Datos del servicio o Ubicación de este servicio. ¿Deseas salir sin guardarlos?';
+
+onBeforeRouteLeave(() => {
+  if (!isContractFormDirty.value) return true;
+  return confirm(UNSAVED_CHANGES_MESSAGE);
+});
 
 // ---- Zona + Caja NAP: por servicio (Fase 38) ----
 const showNewZone = ref(false);
@@ -621,6 +640,7 @@ async function handleSaveContract() {
   try {
     const saved = await contractsStore.updateContract(contract.value.id, payload);
     contract.value = saved;
+    markContractFormClean();
     if (saved.status === 'cancelled') return;
     await syncMikrotikProfile(saved, previousProfile);
     await syncXuiLineStatus(saved, previousStatus);
@@ -1046,15 +1066,19 @@ async function handleAddUnit() {
 
 // ---- Descuentos: pendientes que aplicarian a la SIGUIENTE factura de este contrato ----
 const contractDiscounts = ref<DescuentoCompensacion[]>([]);
-const loadingContractDiscounts = ref(false);
+const loadingContractDiscounts = ref(true);
+const contractDiscountsError = ref<string | null>(null);
 const contractApplicableDiscounts = computed(() =>
   contractDiscounts.value.filter((d) => d.estado === 'pendiente' && (d.contract_id === contract.value?.id || d.contract_id === null)),
 );
 
 async function loadContractDiscounts() {
   loadingContractDiscounts.value = true;
+  contractDiscountsError.value = null;
   try {
     contractDiscounts.value = await descuentosStore.fetchPendientesByClient(clientId.value);
+  } catch (e) {
+    contractDiscountsError.value = getErrorMessage(e, 'No se pudieron consultar los descuentos de este cliente');
   } finally {
     loadingContractDiscounts.value = false;
   }
@@ -1530,6 +1554,7 @@ onMounted(async () => {
     loadOnts(),
     loadPhotos(),
     loadEquipmentPhotos(),
+    loadContractDiscounts(),
     mikrotikStore.fetchDevices(),
     oltStore.fetchDevices().catch(() => {}),
     !inventoryAdmin.value || inventoryStore.products.length ? Promise.resolve() : inventoryStore.fetchProducts(),
@@ -2063,6 +2088,7 @@ onMounted(async () => {
       <div class="client-discounts-list">
         <h4>Próxima factura</h4>
         <p v-if="loadingContractDiscounts" class="text-sm text-slate-500 mb-2">Cargando...</p>
+        <p v-else-if="contractDiscountsError" class="text-sm text-red-700 mb-2" role="alert">{{ contractDiscountsError }} <button type="button" class="client-link" @click="loadContractDiscounts">Reintentar</button></p>
         <p v-else-if="!contractApplicableDiscounts.length" class="text-sm text-slate-500 mb-2">Sin descuentos pendientes.</p>
         <div v-for="d in contractApplicableDiscounts" :key="d.id" class="text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2">
           <div class="flex items-center justify-between">

@@ -28,12 +28,12 @@ export const config = {
     },
   }],
   resolve: { alias: { '@': resolve('src') } },
-  define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('http://127.0.0.1:5196'), 'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic-local-only') },
+  define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('http://127.0.0.1:5297'), 'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('synthetic-local-only') },
   build: { outDir: 'dist/client-detail-preview', chunkSizeWarningLimit: 2000 },
-  preview: { host: '127.0.0.1', port: 5196, strictPort: true },
+  preview: { host: '127.0.0.1', port: 5297, strictPort: true },
 };
 if (process.argv[1] && resolve(process.argv[1]) === resolve('scripts/client-detail-preview.mjs')) {
   await build(config);
   await preview(config);
-  console.log('Vista previa: http://127.0.0.1:5196/clientes/00000000-0000-4000-8000-000000000003?scenario=multiple');
+  console.log('Vista previa: http://127.0.0.1:5297/clientes/00000000-0000-4000-8000-000000000003?scenario=multiple');
 }
