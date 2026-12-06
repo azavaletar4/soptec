@@ -3,7 +3,8 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-const base='http://127.0.0.1:5196', output='docs/evidencias/detalle-cliente-20261206';
+import { runClientControlChecks } from './client-control-checks.mjs';
+const base='http://127.0.0.1:5196', output=process.env.CLIENT_DETAIL_OUTPUT || 'docs/evidencias/detalle-cliente-20261206';
 await mkdir(output,{recursive:true});
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--disable-extensions','--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1;localhost','--remote-debugging-port=0','--user-data-dir='+await mkdtemp(join(tmpdir(),'rayco-client-')),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
 let ws, sequence=0, lastStep='inicio'; const pending=new Map(),errors=[],external=[],checks=[];
@@ -118,6 +119,7 @@ try {
   await viewport(390,844);await open('multiple');await noOverflow('móvil servicios');await shot('05-movil-servicios');await service(0);
   for(const name of ['resumen','datos','ubicacion','facturacion','fotos','soporte']){await tab(name);await noOverflow('móvil '+name);await shot('06-movil-'+name,true);}
   await viewport(360,800);await noOverflow('móvil 360');
+  if (process.argv.includes('--controls')) await runClientControlChecks({ c, evaluate, until, check, click, tab, fill, open, viewport });
   check(external.length===0,'Cero solicitudes externas');
   check(await evaluate('__clientLab.blocked.length===0'),'Sin intentos de escritura fuera del laboratorio');
   check(errors.length===0,'Sin excepciones JavaScript');

@@ -1,0 +1,31 @@
+{
+  "result": "PASS",
+  "previousCommitsPreserved": [
+    "f31a49b",
+    "3b05a07"
+  ],
+  "typecheck": "vue-tsc -b PASS",
+  "productionBuild": "vite build PASS",
+  "previewBuild": "vite build PASS",
+  "unitTests": 41,
+  "browserChecks": 161,
+  "focusedChecks": 51,
+  "captures": 22,
+  "viewports": [
+    1366,
+    1600,
+    390
+  ],
+  "scriptLogicUnchanged": true,
+  "remoteWrites": 0,
+  "newAvailabilityQuery": false,
+  "newAvailabilityFlag": false,
+  "automationNoticeSource": "Static old UI text; 93c322a records subsequent activation; current live status not queried",
+  "previousFindingsStillOpen": [
+    "Unsaved changes protection",
+    "Initial discounts load"
+  ],
+  "push": false,
+  "merge": false,
+  "deploy": false
+}

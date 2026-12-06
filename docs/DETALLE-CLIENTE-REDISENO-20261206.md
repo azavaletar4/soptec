@@ -4,6 +4,25 @@ Estado: implementado y probado localmente. La estética queda pendiente de aprob
 
 Commit de implementación: `f31a49b`. El segundo commit local contiene esta entrega, el laboratorio, las pruebas y las evidencias; consultar `git log -2 --oneline` en la rama de trabajo.
 
+## Ajuste visual de controles solicitado después de `3b05a07`
+
+Se conserva la misma rama y los commits `f31a49b` y `3b05a07`. Este ajuste solo modifica la presentación de condiciones, descuentos/acciones de facturas y fotos de serie. No rehace la ficha. Capturas actuales: `docs/evidencias/detalle-cliente-20261206/ajustes-controles/`; galería: <http://127.0.0.1:5196/revision/controles/index.html>.
+
+- Cortesía y corte por deuda: no se encontró un componente de interruptor reutilizable en el proyecto. Se añade `ClientPreferenceSwitch.vue`, un checkbox nativo con `role="switch"`, nombre y descripción accesibles, estado textual, foco visible, activación por Espacio y disabled nativo. Conserva los mismos `v-model`, permisos, condición de aparición y guardado explícito. Motivo mantiene su condición y su validación opcional. Ayuda extensa en `details`/`summary`, accesible por teclado y móvil. El valor guardado del corte se distingue del borrador y de la disponibilidad del proceso.
+- **Fuente del aviso de automatización:** el párrafo anterior era texto estático en `ClientServiceDetailView.vue`, sin consulta ni bandera de disponibilidad. El backend real (`server/src/services/debtHoldScheduler.ts`, líneas 47–53) depende de `DEBT_HOLD_AUTO_ENABLED === 'true'`; el default apagado no demuestra el estado del despliegue. La revisión local adicional de continuidad `93c322a` documenta expresamente que se habilitó en producción y se confirmó su arranque en logs. Se leyó con `git show`; no se integró ni modificó otra rama. Por ello **no hay evidencia actual para afirmar “Automatización no habilitada”**. La ficha muestra “Disponibilidad de la automatización no verificada en esta ficha”, tanto con la preferencia apagada como encendida. No se inventa consulta, bandera ni prioridad financiera. La documentación de activación no se presenta como verificación en vivo durante este ajuste; no se accedió a producción.
+- Fechas: se separan emisión/vencimiento del cargo y próximo vencimiento comercial, conservando exactamente `emissionDuePreview` y `commercialDuePreview`. Explicación en Cómo se calculan.
+- Descuentos: listado/estado y formulario en dos zonas; importe con prefijo S/, motivo flexible y Aplicar natural. Campos apilados en móvil, mismos estados de envío/error/disabled. No se modifica la carga inicial pendiente.
+- Facturas: 3+1 secundario con borde y Nueva factura principal azul, iconos SVG del mismo patrón del proyecto, altura 42 px. Se conserva el acceso existente de Nueva factura y los permisos de 3+1, sus rutas y modales. Tabla intacta.
+- Fotos: Tipo de equipo con etiqueta visible, selector de 220 px y acción contigua de 42 px en escritorio; filas consecutivas en móvil. Agregar foto de equipo sigue siendo el mismo input de archivo y la misma subida directa; no crea categorías. Conserva tipo, contrato, aprobación, grid, carga y error. Se deshabilita nativamente el input durante su estado de envío existente.
+
+La comparación del bloque `<script setup>` contra `3b05a07` es idéntica después de excluir las dos nuevas importaciones de presentación. Sin cambios a handlers, cálculos, stores, backend, esquema, rutas ni procesos. Los datos ampliados de descuentos y fotos pertenecen exclusivamente al transporte sintético del laboratorio.
+
+Validación del ajuste: typecheck `vue-tsc -b` y build de aplicación normal PASS; 41/41 pruebas unitarias anteriores PASS y 161 comprobaciones de navegador PASS, reutilizando las 104 anteriores y añadiendo verificación focalizada. Se prueban teclado/foco, cortesía/Motivo, guardado explícito, permisos, estados enviando/error/éxito de descuento y subida sintética, rutas originales y geometría a 1366, 1600 y 390 px. Sin desbordamientos de página ni solapamiento de los campos y sus acciones. Capturas específicas de controles y estados guardado/sin guardar; resultados en la subcarpeta de evidencias.
+
+Repetir: `CLIENT_DETAIL_OUTPUT=dist/client-controls-regression` y `node scripts/tests/client-detail-browser.mjs --controls` (en PowerShell: `$env:CLIENT_DETAIL_OUTPUT='dist/client-controls-regression'`). El servidor se inicia con el mismo `node scripts/client-detail-preview.mjs`. La subida de prueba usa un SVG sintético temporal y un transporte enteramente simulado; cero escrituras a producción o equipos.
+
+**Hallazgos previos todavía pendientes:** salida con borradores sin protección y falta de carga inicial de descuentos. Este ajuste visual no resuelve ninguno de los dos; se conservan las notas detalladas de abajo. La aprobación estética sigue correspondiendo al propietario.
+
 ## Revisión
 
 - Worktree: `D:/SmartRayco/.worktrees/detalle-cliente-20261206`.

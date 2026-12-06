@@ -22,14 +22,17 @@ export function installTransport() {
   const units = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(70+i), contract_id: c.id, client_id: client.id, serial_number: 'DEMO-ROUTER-' + (i+1), status: 'assigned', product: { name: i ? 'Router WiFi 6 Negocio' : 'Router WiFi 6 Hogar', inventory_categories: { slug: 'router' } } }));
   const onts = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(80+i), client_id: client.id, contract_id: c.id, zone_id: c.zone_id, serial: 'ZTEGDEMO000' + (i+1), status: 'unknown', tcont_profile: 'DEMO-UP-' + (i ? 600 : 300), traffic_profile: 'DEMO-DOWN-' + (i ? 600 : 300) }));
   const tickets = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(90+i), contract_id: c.id, ticket_number: 'TK-DEMO-00'+(i+1), title: i ? 'Revisión de servicio en el local' : 'Revisión de señal en segundo piso', status: 'open', created_at: '2026-12-05T16:30:00Z' }));
-  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false };
+  const equipmentPhotos = scenario === 'incomplete' ? [] : contracts.flatMap((c,i) => ['modem','tv_box'].map((type,j) => ({ id: id(120+i*2+j), client_id: client.id, contract_id: c.id, equipment_type: type, storage_path: 'demo/'+c.id+'/equipment-'+type+'.svg', status: 'approved' })));
+  const discounts = [];
+  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false, discountMode: 'success', equipmentMode: 'success', failEquipmentLoad: false };
   const json = (v, status = 200, head = false) => new Response(head ? null : JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json', 'Content-Range': '0-' + Math.max(0,(Array.isArray(v) ? v.length : 1)-1) + '/' + (Array.isArray(v) ? v.length : 1) } });
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.origin), path = url.pathname;
     if (url.origin === location.origin && !['/rest/','/auth/','/api/','/storage/'].some(p => path.startsWith(p))) return nativeFetch(input, init);
     const method = (init.method || input.method || 'GET').toUpperCase();
-    const raw = init.body || (input instanceof Request ? await input.clone().text() : null), body = raw ? JSON.parse(raw) : null;
+    const raw = init.body || (input instanceof Request ? await input.clone().text() : null);
+    const body = typeof raw === 'string' && raw ? JSON.parse(raw) : null;
     lab.calls.push({ path, method, body, query: url.search });
     const table = path.split('/').at(-1), filter = key => url.searchParams.get(key)?.replace(/^eq\./, '');
     const contractId = filter('contract_id') || body?.p_contract_id;
@@ -43,10 +46,19 @@ export function installTransport() {
       if (table === 'finance_contract_cycle_status') return lab.failCycle ? json({ message: 'Erreur de consulta simulada' }, 500) : json({ contractId: c.id, reconciled: !!c.finance_reconciled_at, isCourtesy: c.is_courtesy, courtesyReason: c.courtesy_reason, monthlyFee: c.monthly_fee, status: c.status, debtHoldStatus: 'none', billingModality: 'adelantado', billingDay: 10, graceDays: 7, coveredUntil: '2026-11-09', nextCycleDate: '2026-12-10', graceEndDate: '2026-12-17', promo3plus1: false, asOf: '2026-12-06' });
       if (table === 'finance_history') return json({ payments: [], adjustments: [], audit: [] });
       if (table === 'finance_cash_status') return json({ enabled: false });
+      if (table === 'finance_schedule_compensation') {
+        if (lab.discountMode === 'pending') await new Promise(resolve => lab.pending.push(resolve));
+        if (lab.discountMode === 'error') return json({ message: 'Descuento rechazado en laboratorio' }, 400);
+        const added = { id: id(140+discounts.length), client_id: body.p_client_id, contract_id: body.p_contract_id, monto: body.p_amount, motivo: body.p_reason, estado: 'pendiente' };
+        discounts.push(added); return json(added);
+      }
       return json([]);
     }
     if (path.startsWith('/rest/v1/')) {
       if (method === 'PATCH' && table === 'fo_nap_puertos') return json([]);
+      if (method === 'POST' && table === 'client_equipment_photos') {
+        const added = { ...body, id: id(150+equipmentPhotos.length) }; equipmentPhotos.push(added); return json(added);
+      }
       if (method === 'POST' && table === 'service_contracts') {
         const created = { ...contracts[0], ...body, id: id(6), contract_number: 'CTR-DEMO-NUEVO', client_code: null };
         contracts.push(created); return json(created);
@@ -64,10 +76,15 @@ export function installTransport() {
       if (table === 'tickets') return json(match(tickets));
       if (table === 'invoices') return lab.failInvoices ? json({ message: 'Facturas no disponibles' }, 500) : json(match(invoices));
       if (table === 'client_photos') return json(scenario === 'incomplete' ? [] : [{ id: id(110), contract_id: contractId, client_id: client.id, category: 'facade', storage_path: 'demo/'+contractId+'/facade.svg' }]);
-      if (table === 'client_equipment_photos') return json([]);
+      if (table === 'client_equipment_photos') return lab.failEquipmentLoad ? json({ message: 'Fotos de equipos no disponibles' }, 500) : json(match(equipmentPhotos));
+      if (table === 'descuentos_compensacion') return json(discounts);
       return json([],200,method === 'HEAD');
     }
-    if (path.includes('/storage/v1/object/sign/')) return json({ signedURL: '/object/public/synthetic/facade.svg?contract='+path.split('/').at(-2) });
+    if (path.includes('/storage/v1/object/sign/')) return json({ signedURL: '/object/public/synthetic/facade.svg?contract='+path.split('/').at(-2)+(path.includes('/equipment-')?'&kind=equipment':'') });
+    if (path.startsWith('/storage/v1/object/client-photos/') && method === 'POST') {
+      if (lab.equipmentMode === 'pending') await new Promise(resolve => lab.pending.push(resolve));
+      return lab.equipmentMode === 'error' ? json({ message: 'Subida rechazada en laboratorio' },400) : json({ Key: path.split('/object/')[1] });
+    }
     if (path.startsWith('/storage/v1/object/public/synthetic/')) return new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#dce8f0"/><path d="M140 170 320 55 500 170v150H140Z" fill="#94abc1"/><path d="M140 170 320 55 500 170" fill="none" stroke="#526d85" stroke-width="18"/><rect x="280" y="220" width="80" height="100" fill="#e8f2fb"/><text x="320" y="345" text-anchor="middle" fill="#334155" font-size="18">Fachada sintética · ${url.searchParams.get('contract') === id(5) ? 'Local comercial' : 'Piso 2'}</text></svg>`, { headers: { 'Content-Type': 'image/svg+xml' } });
     if (path === '/api/olt-devices/onts/by-client/'+client.id) return json(onts);
     if (path === '/api/olt-devices' || path === '/api/mikrotik-devices') return json([]);

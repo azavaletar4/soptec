@@ -5,6 +5,8 @@ import { enforceOntEvidence } from '@/lib/ontTelemetryEvidence';
 import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import ClientIdentityHeader from '@/components/clientes/ClientIdentityHeader.vue';
+import ClientPreferenceSwitch from '@/components/clientes/ClientPreferenceSwitch.vue';
+import ClientActionIcon from '@/components/clientes/ClientActionIcon.vue';
 import '@/components/clientes/clientDetail.css';
 import ClientSectionCard from '@/components/clientes/ClientSectionCard.vue';
 import ContractFinanceSummary from '@/components/clientes/ContractFinanceSummary.vue';
@@ -1662,20 +1664,23 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="!contractForm.is_courtesy" class="mb-3 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-700">
-          Ejemplo este mes (emisión operativa): emite el <strong>{{ emissionDuePreview.emission }}</strong> · vence el
-          <strong>{{ emissionDuePreview.due }}</strong> (vencimiento = emisión + 7 días). Este ejemplo es solo la
-          emisión del cargo, no el ciclo comercial de cobranza.
-          <template v-if="commercialDuePreview">
-            <br />Condición comercial confirmada: pago <strong>{{ commercialDuePreview.modality.toLowerCase() }}</strong>
-            · próximo vencimiento <strong>{{ commercialDuePreview.due }}</strong>
-            <template v-if="commercialDuePreview.graceDays > 0"> · {{ commercialDuePreview.graceDays }} días de prórroga</template>
-            <template v-else> · sin prórroga (exigible el mismo día)</template>.
-          </template>
-          <template v-else>
-            <br />Condición comercial sin confirmar todavía — confírmala en Cobranzas → Confirmar condiciones para
-            que el aviso de vencimiento refleje pago adelantado (con prórroga) o pago cumplido (sin prórroga).
-          </template>
+        <div v-if="!contractForm.is_courtesy" class="client-billing-dates">
+          <div class="client-date-group">
+            <h5>Emisión y vencimiento del cargo</h5>
+            <dl><div><dt>Emisión</dt><dd>{{ emissionDuePreview.emission }}</dd></div><div><dt>Vencimiento</dt><dd>{{ emissionDuePreview.due }}</dd></div></dl>
+          </div>
+          <div class="client-date-group">
+            <h5>Próximo vencimiento comercial</h5>
+            <template v-if="commercialDuePreview">
+              <dl><div><dt>Vencimiento</dt><dd>{{ commercialDuePreview.due }}</dd></div><div><dt>Modalidad</dt><dd>{{ commercialDuePreview.modality }}</dd></div><div><dt>Prórroga</dt><dd>{{ commercialDuePreview.graceDays > 0 ? commercialDuePreview.graceDays + ' días' : 'Sin prórroga' }}</dd></div></dl>
+            </template>
+            <p v-else>Condiciones comerciales sin confirmar.</p>
+          </div>
+          <details class="client-inline-help">
+            <summary>Cómo se calculan</summary>
+            <p>El ejemplo de emisión usa el día configurado en el mes actual; si el mes es más corto, se emite el último día. El vencimiento del cargo es emisión + 7 días. No representa el ciclo comercial de cobranza.</p>
+            <p>El próximo vencimiento comercial usa las condiciones confirmadas en Cobranzas → Confirmar condiciones: pago adelantado con prórroga o pago cumplido sin prórroga, exigible el mismo día.</p>
+          </details>
         </div>
         <div v-else class="mb-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-500">
           Servicio gratuito (cortesía): no se emite cobro, el ejemplo de vencimiento no aplica.
@@ -1690,41 +1695,40 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div class="rounded-lg border border-slate-200 px-3 py-2">
-          <label class="flex items-center gap-2 text-sm">
-            <input v-model="contractForm.is_courtesy" type="checkbox" class="h-4 w-4" />
-            Servicio gratuito (cortesía)
-          </label>
-          <p class="text-xs text-slate-500 mt-1">
-            Ej. módem de oficina, familiar o trabajador con beneficio. Las facturas que se generen para este
-            servicio quedan como "Exonerada" (S/ 0.00), sin pasar por "Registrar pago".
-          </p>
+        <section class="client-preference" aria-labelledby="courtesy-title">
+          <div class="client-preference-row">
+            <ClientActionIcon name="courtesy" />
+            <div class="client-preference-copy"><h5 id="courtesy-title">Servicio de cortesía</h5><p id="courtesy-description">Servicio gratuito: sus facturas quedan exoneradas.</p></div>
+            <ClientPreferenceSwitch v-model="contractForm.is_courtesy" labelledby="courtesy-title" describedby="courtesy-description" />
+          </div>
+          <details class="client-inline-help">
+            <summary>Más información</summary>
+            <p>Ej. módem de oficina, familiar o trabajador con beneficio. Las facturas que se generen para este servicio quedan como “Exonerada” (S/ 0.00), sin pasar por “Registrar pago”.</p>
+          </details>
           <div v-if="contractForm.is_courtesy" class="mt-2">
             <label for="service-courtesy_reason" class="block text-xs text-slate-600 mb-1">Motivo</label>
             <input id="service-courtesy_reason" v-model="contractForm.courtesy_reason" placeholder="Ej. módem de oficina" class="field-input" />
           </div>
-        </div>
+        </section>
 
-        <div v-if="!contractForm.is_courtesy" class="rounded-lg border border-slate-200 px-3 py-2 mt-3">
-          <label class="flex items-center gap-2 text-sm" :class="{ 'opacity-60': !canToggleDebtHoldAuto }">
-            <input
-              v-model="contractForm.debt_hold_auto_enabled"
-              type="checkbox"
-              class="h-4 w-4"
-              :disabled="!canToggleDebtHoldAuto"
-            />
-            Corte automático por deuda (este contrato)
-          </label>
-          <p class="text-xs text-slate-500 mt-1">
-            Solo afecta a este contrato, nunca a otros servicios del mismo cliente. El corte real (cambia el
-            servicio a un plan restringido en el router y lo restaura al reactivar) ya está probado y
-            funcionando, pero <strong>todavía nadie lo dispara solo</strong>: el barrido automático que revisaría
-            este interruptor periódicamente sigue apagado a propósito. Por ahora, activarlo
-            <strong>no corta el servicio de nadie</strong> — queda guardado, listo para cuando se habilite ese
-            barrido automático.
-          </p>
-          <p v-if="!canToggleDebtHoldAuto" class="text-xs text-slate-400 mt-1">Solo ADMIN/SUPERADMIN puede activarlo.</p>
-        </div>
+        <section v-if="!contractForm.is_courtesy" class="client-preference" aria-labelledby="debt-auto-title">
+          <div class="client-preference-row">
+            <ClientActionIcon name="power" />
+            <div class="client-preference-copy"><h5 id="debt-auto-title">Corte automático por deuda</h5><p id="debt-auto-description">Configuración exclusiva de este servicio</p></div>
+            <ClientPreferenceSwitch v-model="contractForm.debt_hold_auto_enabled" :disabled="!canToggleDebtHoldAuto" labelledby="debt-auto-title" describedby="debt-auto-description debt-auto-availability" />
+          </div>
+          <p class="client-preference-saved">Preferencia guardada: <strong>{{ contract.debt_hold_auto_enabled ? 'Activada' : 'Desactivada' }}</strong><span v-if="contractForm.debt_hold_auto_enabled !== !!contract.debt_hold_auto_enabled"> · Cambio sin guardar</span></p>
+          <!-- Aviso anterior estático, no provenía de una consulta. El commit de
+               continuidad 93c322a registra el scheduler habilitado posteriormente.
+               Esta ficha no consulta DEBT_HOLD_AUTO_ENABLED: no afirmar un estado actual. -->
+          <p id="debt-auto-availability" class="client-automation-notice">Disponibilidad de la automatización no verificada en esta ficha.</p>
+          <details class="client-inline-help">
+            <summary>Más información</summary>
+            <p>La preferencia solo afecta a este contrato. Requiere Guardar cambios y no ejecuta un corte al accionar el interruptor. Su valor no confirma que el proceso automático esté disponible ni que se haya ejecutado un corte.</p>
+            <p>El proceso del backend depende de DEBT_HOLD_AUTO_ENABLED y de las reglas de elegibilidad. Cuando corresponde, cambia el servicio a un perfil restringido en el router y restaura el perfil al reactivar. La disponibilidad de ese proceso no se consulta desde esta pantalla.</p>
+          </details>
+          <p v-if="!canToggleDebtHoldAuto" class="text-xs text-slate-500 mt-2">Solo ADMIN/SUPERADMIN puede activarlo.</p>
+        </section>
 </div>
         <div class="client-form-group"><h4>Conectividad · PPPoE e IPTV</h4>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -2056,8 +2060,9 @@ onMounted(async () => {
 
       <!-- ---- Facturación: Descuentos ---- -->
       <ClientSectionCard title="Descuentos">
-      <div class="max-w-lg">
-        <h3 class="text-sm font-semibold mb-2">Descuentos que aplican a la próxima factura</h3>
+      <div class="client-discounts-layout">
+      <div class="client-discounts-list">
+        <h4>Próxima factura</h4>
         <p v-if="loadingContractDiscounts" class="text-sm text-slate-500 mb-2">Cargando...</p>
         <p v-else-if="!contractApplicableDiscounts.length" class="text-sm text-slate-500 mb-2">Sin descuentos pendientes.</p>
         <div v-for="d in contractApplicableDiscounts" :key="d.id" class="text-sm border border-slate-200 rounded-lg px-3 py-2 mb-2">
@@ -2067,35 +2072,37 @@ onMounted(async () => {
           </div>
           <span class="text-[11px] text-slate-500">{{ d.contract_id ? 'Solo esta línea' : 'Todo el cliente' }}</span>
         </div>
+      </div>
 
-        <h3 v-if="canApplyAveria" class="text-sm font-semibold mt-6 mb-2">Nuevo descuento para esta línea</h3>
-        <template v-if="canApplyAveria">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
-            <input aria-label="Monto del descuento de este contrato" v-model.number="contractAveriaForm.monto" type="number" step="0.01" min="0.01" placeholder="Monto (S/)" class="field-input" />
+        <div v-if="canApplyAveria" class="client-discount-entry">
+          <h4>Nuevo descuento para esta línea</h4>
+          <div class="client-discount-fields">
+            <div><label for="contract-discount-amount">Importe</label><div class="client-money-input"><span aria-hidden="true">S/</span><input id="contract-discount-amount" aria-label="Monto del descuento de este contrato" v-model.number="contractAveriaForm.monto" type="number" step="0.01" min="0.01" placeholder="0.00" class="field-input" /></div></div>
+            <div><label for="contract-discount-reason">Motivo</label><input id="contract-discount-reason" aria-label="Motivo del descuento de este contrato" v-model="contractAveriaForm.motivo" placeholder="Ej. avería de fibra" class="field-input" /></div>
             <button
               type="button"
-              class="btn-primary"
+              class="btn-primary client-compact-action"
               :disabled="contractAveriaSaving || contractAveriaForm.monto <= 0 || !contractAveriaForm.motivo.trim()"
               @click="handleContractAveriaSubmit"
             >
               {{ contractAveriaSaving ? 'Guardando...' : 'Aplicar' }}
             </button>
           </div>
-          <input aria-label="Motivo del descuento de este contrato" v-model="contractAveriaForm.motivo" placeholder="Motivo (ej. avería fibra 12/09)" class="field-input mb-2" />
-          <p v-if="contractAveriaError" class="text-sm text-red-600">{{ contractAveriaError }}</p>
+          <p v-if="contractAveriaError" class="text-sm text-red-600" role="alert">{{ contractAveriaError }}</p>
           <p class="text-xs text-slate-500 mt-1">Solo afecta las facturas de esta línea, no las demás del cliente.</p>
-        </template>
+        </div>
       </div>
       </ClientSectionCard>
 
       <!-- ---- Facturación: Facturas ---- -->
-      <ClientSectionCard title="Facturas">
+      <ClientSectionCard title="Facturas" class="client-invoices-section">
         <template #actions>
-          <div class="flex items-center gap-3">
-            <button v-if="canRegisterAdvancePayment" type="button" class="text-xs text-sky-700 hover:text-sky-700" @click="openAdvanceModal">
+          <div class="client-invoice-actions">
+            <button v-if="canRegisterAdvancePayment" type="button" class="client-invoice-action client-invoice-action-secondary" @click="openAdvanceModal">
+              <ClientActionIcon name="advance" />
               Pago adelantado (3+1)
             </button>
-            <router-link to="/facturacion" class="text-xs text-sky-700 hover:text-sky-700">+ Nueva factura</router-link>
+            <router-link to="/facturacion" class="client-invoice-action client-invoice-action-primary"><ClientActionIcon name="receipt" />Nueva factura</router-link>
           </div>
         </template>
         <p v-if="loadingInvoices" class="text-slate-500 text-sm">Cargando...</p>
@@ -2177,7 +2184,7 @@ onMounted(async () => {
         </div>
       </ClientSectionCard>
 
-      <ClientSectionCard title="Fotos de serie de equipos">
+      <ClientSectionCard title="Fotos de serie de equipos" class="client-equipment-photos-section">
         <p class="text-xs text-slate-500 mb-3">Una foto por cada equipo de este servicio (módem, TV Box, mesh...).</p>
         <p v-if="equipmentPhotoError" class="mb-3 text-sm text-red-600">{{ equipmentPhotoError }}</p>
         <p v-if="loadingEquipmentPhotos" class="text-sm text-slate-500">Cargando...</p>
@@ -2208,13 +2215,13 @@ onMounted(async () => {
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <select aria-label="Tipo de equipo de la foto" v-model="newEquipmentType" class="field-input text-sm flex-1">
+        <div class="client-equipment-photo-controls">
+          <div class="client-equipment-photo-type"><label for="equipment-photo-type">Tipo de equipo</label><select id="equipment-photo-type" aria-label="Tipo de equipo de la foto" v-model="newEquipmentType" class="field-input">
             <option v-for="opt in EQUIPMENT_TYPE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-          </select>
-          <label class="btn-secondary text-xs px-3 py-2 cursor-pointer shrink-0" :class="{ 'opacity-60 pointer-events-none': uploadingEquipmentType }">
-            {{ uploadingEquipmentType ? 'Subiendo...' : '+ Agregar foto de serie de otro equipo' }}
-            <input type="file" accept="image/*" aria-label="Subir foto de serie de equipo" class="hidden" @change="handleAddEquipmentPhoto" />
+          </select></div>
+          <label class="client-equipment-photo-upload client-invoice-action client-invoice-action-secondary" :class="{ 'is-uploading': uploadingEquipmentType }">
+            <ClientActionIcon name="camera" />{{ uploadingEquipmentType ? 'Subiendo...' : 'Agregar foto de equipo' }}
+            <input type="file" accept="image/*" aria-label="Agregar foto de equipo" :disabled="!!uploadingEquipmentType" @change="handleAddEquipmentPhoto" />
           </label>
         </div>
       </ClientSectionCard>
