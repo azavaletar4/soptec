@@ -1,10 +1,63 @@
-# Detalle de cliente — propuesta local para revisión visual
+# Detalle de cliente — entrega local para Claude
 
-Estado: implementado y probado localmente. La estética queda pendiente de aprobación del propietario. Sin push, merge ni despliegue.
+Estado: el propietario aprobó el diseño como base. Los retoques finales solicitados están implementados y probados localmente. Sin push, merge ni despliegue.
 
-Commit de implementación: `f31a49b`. El segundo commit local contiene esta entrega, el laboratorio, las pruebas y las evidencias; consultar `git log -2 --oneline` en la rama de trabajo.
+## Entrega actual: retoques finales sobre la base aprobada
 
-## Ajuste visual de controles solicitado después de `3b05a07`
+Rama: `ui/detalle-cliente-20261206`. Worktree: `D:/SmartRayco/.worktrees/detalle-cliente-20261206`. Base compatible con los avances de altas y facturación de Claude: `9539251cbcaa3dd645172752c2c009c6a9cd50e2`, integración final aprobada de ONU. No se ha modificado ningún otro worktree.
+
+| Commit completo conservado | Contenido |
+| --- | --- |
+| `f31a49b7fc2b02c45daa0494c8761f2a0f973285` | Rediseño de titular, selección de servicio y seis pestañas |
+| `3b05a073e4c795e36fd3b57002d2402b834b869d` | Laboratorio, pruebas y primera entrega de evidencias |
+| `4b2e12d07a8682b2b8ba24853293acdaf207c5f9` | Ajuste de interruptores, descuentos, acciones de facturas y fotos |
+| `e162ed87645b54df5a28c217132a5f5de66c4f01` | Retoques finales: guardado único, resumen financiero, menú, fechas y contraste; pruebas y capturas finales |
+
+El commit documental posterior actualiza este mismo informe y el bloque de continuidad; no modifica la implementación. Identificarlo con `git log -1 --format=fuller` en esta rama. Los apartados históricos de abajo conservan sus cifras y capturas originales y no sustituyen esta entrega actual.
+
+Vista previa actual: <http://127.0.0.1:5196/clientes/00000000-0000-4000-8000-000000000003?scenario=single&tab=datos>. Galería final: <http://127.0.0.1:5196/revision/final/index.html>. Evidencias: `docs/evidencias/detalle-cliente-20261206/retoques-finales/` (18 capturas, `resultado.json`, `regresion.json`, `validacion.json` con hashes de fuentes).
+
+### Archivos del retoque final y comportamiento
+
+| Archivo | Alcance |
+| --- | --- |
+| `src/components/clientes/ClientServiceSaveBar.vue` | Una barra persistente en flujo normal, debajo de la cabecera móvil existente. Mide su altura con `ResizeObserver` y reserva margen de desplazamiento para el foco. Conserva errores visibles y un solo texto de alcance. Emite `save`; no modifica modelos ni guarda por su cuenta. |
+| `src/components/clientes/ClientServiceActions.vue` | Menú Más acciones con nombre accesible, flechas, Home/End, Escape, Tab y cierre externo. Devuelve el foco al disparador cuando corresponde. |
+| `src/views/clientes/ClientServiceDetailView.vue` | Retira la segunda barra, conecta la única al mismo handler, agrupa acciones con sus condiciones originales y conserva confirmaciones. Nuevo ticket como botón con SVG y la misma ruta/permiso. Singular/plural y fechas de presentación. |
+| `src/components/clientes/ContractFinanceSummary.vue` | Ocho tarjetas en 4×2 y adaptación a dos/una columna. Etiqueta de generación histórica con límites de evidencia explícitos. Fechas completas con el formateador existente. Importes, condiciones, cálculos y consultas intactos. |
+| `src/components/clientes/ClientActionIcon.vue` | Iconos SVG de ticket y Más acciones, siguiendo el patrón existente. |
+| `src/components/clientes/clientDetail.css` | Barra, márgenes para foco, menú, columnas financieras y aumento leve de contraste. Sin alturas forzadas, truncamientos ni scroll interno nuevo. |
+| `src/lib/__tests__/financeMoneyDateFormat.test.ts` | Casos de medianoche, fin de año y día bisiesto del formateador existente. |
+| `scripts/tests/client-final-checks.mjs` | Pruebas nuevas de desplazamiento, foco, guardado, menú, fechas, plural y etiquetas financieras. |
+| `scripts/tests/client-detail-browser.mjs`, `scripts/tests/client-detail-transport.mjs`, `scripts/client-detail-preview.mjs` | Reutilizan la regresión anterior y habilitan evidencia sintética del menú, envío de guardado y fechas; sirven la galería final. |
+
+**Alcance real de guardar:** `handleSaveContract()` (`ClientServiceDetailView.vue:580`) conserva byte a byte su implementación previa. Guarda los campos de Datos del servicio y Ubicación en el payload del contrato seleccionado y después conserva las sincronizaciones existentes de perfil, IPTV y NAP. La barra dice “Guarda los campos de Datos del servicio y Ubicación.” Las operaciones explícitas de equipos/IPTV siguen aplicándose inmediatamente por sus handlers propios. No se añadieron autosave, permisos, confirmaciones, validaciones ni procesos. La barra conserva disabled/enviando y errores; existe una sola tanto en Datos como en Ubicación. Las pruebas recorren principio, medio y final, Tab y corrección de errores con los campos visibles debajo de la barra.
+
+**Fuente de “Ya se generaron facturas automáticas”:** el indicador heredado `autoBilled` en `ContractFinanceSummary.vue:77` evalúa `finance_origin === 'operational' || finance_origin === undefined` en las facturas cargadas. `Invoice.finance_origin` (`src/types/domain.ts`) documenta expresamente que operational incluye scheduler **y manual**. Por tanto no demuestra siquiera el origen automático de cada registro y tampoco consulta el scheduler. Se conserva el predicado y la condición de cortesía; solo cambia la presentación a “Generación automática registrada”, “Hay facturas; origen automático sin confirmar” o “Sin antecedentes identificados”, más “No indica si la automatización está habilitada.” No se afirma “Con registros de generación automática” con un dato que no lo identifica. Sin nuevas consultas, banderas ni cambios de scheduler.
+
+**Fechas:** se reutiliza `formatDateLima()` de `src/lib/financeMoney.ts`, que reordena el prefijo ISO sin `new Date()`. Facturas, periodos, tickets, último pago, auditoría y fechas ISO de la gestión IPTV conservan el día escrito. Las previsiones mantienen su cálculo; para la emisión construida con `Date` local se extraen año/mes/día locales antes de formatear, sin `toISOString()` que desplace el día. No se tocan inputs, payloads, fechas almacenadas ni reglas de vencimiento. La ficha muestra fechas completas `dd/mm/aaaa`.
+
+### Validación actual
+
+- Typecheck `node ../../node_modules/vue-tsc/bin/vue-tsc.js -b`: PASS.
+- Build normal `node ../../node_modules/vite/bin/vite.js build --outDir dist/client-detail-production`: PASS; persiste la advertencia previa de chunks grandes.
+- Build de la vista previa real con transporte sintético: PASS.
+- Pruebas focalizadas: **42/42 PASS** (las 41 anteriores más el caso de fechas de medianoche/cambio de año/bisiesto).
+- Navegador: **191 comprobaciones PASS**, incluidas la regresión anterior y las nuevas; **76 verificaciones focalizadas** registradas por el módulo final, además de sus acciones y las comprobaciones generales. `validacion.json` conserva las cifras exactas.
+- Resoluciones: 1366 y 1600 px (4 columnas/2 filas); 1024 px (2 columnas); móvil 390 px (1 columna). Campos y errores accesibles con la barra presente; menú y confirmación de eliminar cancelada; permiso de SUPERADMIN/ADMIN/SOPORTE conservado; Nuevo ticket conserva contrato/ruta.
+- Fechas verificadas con `Pacific/Honolulu`, `Asia/Tokyo` y `America/Lima`: mismo día visible para periodos almacenados y timestamps próximos a medianoche/fin de año. Sin modificar los datos.
+- Se reutiliza la evidencia anterior de cortesía/Motivo, descuentos/subida de fotos y sus estados en `ajustes-controles/` cuando no ha cambiado su implementación. No se repite una auditoría de otros módulos.
+- Sin datos reales, escrituras en producción, pagos reales ni operaciones sobre OLT/MikroTik. La confirmación de eliminación se descarta desde el laboratorio antes de escribir. Backend, stores, tipos, esquema y rutas se conservan intactos.
+
+Repetir desde el worktree: iniciar `node scripts/client-detail-preview.mjs`; en otra terminal PowerShell, `$env:CLIENT_DETAIL_OUTPUT='dist/client-final-regression'` y `node scripts/tests/client-detail-browser.mjs --final`. Chrome y tsx requieren el permiso de ejecución local ya utilizado por este laboratorio.
+
+### Dos hallazgos funcionales pendientes para Claude, separados del retoque visual
+
+**1. Salida sin protección de cambios sin guardar — PENDIENTE.** Ubicación: `ClientServiceDetailView.vue`, `contractForm` y cambio de ruta; `ClientDetailView.vue` monta el servicio incrustado y `src/App.vue` remonta con `:key="route.fullPath"`. Estas vistas no incorporan dirty guard, `onBeforeRouteLeave` ni `beforeunload`. Reproducción local con datos sintéticos: abrir `?scenario=multiple`, elegir CTR-DEMO-001, entrar en Datos y cambiar mensualidad de 79 a 85 sin guardar; cambiar de pestaña y volver conserva el borrador. Pulsar Servicios del cliente y volver a abrir ese contrato descarta el borrador y muestra 79, sin confirmación. La barra única no introduce protección de salida. Claude debe revisar esa política aparte, no asumir que quedó resuelta.
+
+**2. Falta de carga inicial de descuentos — PENDIENTE.** Ubicación: `ClientServiceDetailView.vue:1054` (`loadContractDiscounts()`); su invocación existente está en el éxito de `handleContractAveriaSubmit()` (`:1074`), no en la inicialización `onMounted()` (`:1514`). El mensaje Sin descuentos pendientes se basa en el arreglo local vacío (`:2066`). Reproducción únicamente en el laboratorio: abrir `?scenario=single&tab=facturacion`, aplicar un descuento sintético con importe/motivo y comprobar que aparece; después, desde la consola local, ejecutar `__clientLab.router.push('/clientes/' + __clientLab.id(3) + '/servicios/' + __clientLab.id(4) + '?tab=facturacion')`. La instancia nueva no consulta `descuentos_compensacion` y puede mostrar Sin descuentos pendientes aunque el transporte conserva el registro recién creado. Revisar las llamadas en `__clientLab.calls` o las consultas de red simuladas; no repetir el experimento en producción. El retoque conserva esta carga y no certifica que un listado inicial vacío signifique ausencia real de descuentos. Claude debe revisar la lectura inicial y sus errores en una tarea funcional separada.
+
+## Histórico: ajuste visual de controles (`4b2e12d`) después de `3b05a07`
 
 Se conserva la misma rama y los commits `f31a49b` y `3b05a07`. Este ajuste solo modifica la presentación de condiciones, descuentos/acciones de facturas y fotos de serie. No rehace la ficha. Capturas actuales: `docs/evidencias/detalle-cliente-20261206/ajustes-controles/`; galería: <http://127.0.0.1:5196/revision/controles/index.html>.
 
@@ -29,10 +82,10 @@ Repetir: `CLIENT_DETAIL_OUTPUT=dist/client-controls-regression` y `node scripts/
 - Rama: `ui/detalle-cliente-20261206`.
 - Ejecutar desde ese worktree: `node scripts/client-detail-preview.mjs`.
 - Aplicación: <http://127.0.0.1:5196/clientes/00000000-0000-4000-8000-000000000003?scenario=multiple>.
-- Galería: <http://127.0.0.1:5196/revision/index.html>.
+- Galería actual: <http://127.0.0.1:5196/revision/final/index.html>. Las galerías anteriores se conservan en `/revision/index.html` y `/revision/controles/index.html`.
 - Capturas y resultados: `docs/evidencias/detalle-cliente-20261206/`.
 
-La vista previa compila App, AppLayout, router, Pinia, stores y componentes reales. Solo cambia la entrada del laboratorio para instalar datos y transporte sintéticos antes de iniciar la aplicación. No carga `.env`, no utiliza cuentas reales, bloquea escrituras no simuladas y no accede a equipos. El script de navegador bloquea además toda red externa. Las fachadas son SVG sintéticos locales. No se subieron archivos ni se registraron pagos.
+La vista previa compila App, AppLayout, router, Pinia, stores y componentes reales. Solo cambia la entrada del laboratorio para instalar datos y transporte sintéticos antes de iniciar la aplicación. No carga `.env`, no utiliza cuentas reales, bloquea escrituras no simuladas y no accede a equipos. El script de navegador bloquea además toda red externa. Las fachadas son SVG sintéticos locales. No se subieron archivos ni se registraron pagos en producción.
 
 ## Continuidad y base
 
@@ -45,7 +98,7 @@ Comparación local con `93c322a` (punta reciente de Claude, `fix/finance-aclarac
 | Archivo | Cambio |
 | --- | --- |
 | `src/views/clientes/ClientDetailView.vue` | Cabecera compacta, alcance global explícito, dos tarjetas por fila, dirección principal, enlace Ver servicio y acceso directo si solo hay uno. Key del contrato en la instancia incrustada. |
-| `src/views/clientes/ClientServiceDetailView.vue` | Identidad compacta al abrir un contrato, retorno a Servicios del cliente, dirección/código destacados, seis pestañas y teclado, resumen de datos existentes, formulario comercial y conectividad/equipos en columnas, ubicación en columnas, galería adaptable y tickets como enlaces nativos. Guardado al inicio y final, en flujo normal. |
+| `src/views/clientes/ClientServiceDetailView.vue` | Identidad compacta al abrir un contrato, retorno a Servicios del cliente, dirección/código destacados, seis pestañas y teclado, resumen de datos existentes, formulario comercial y conectividad/equipos en columnas, ubicación en columnas, galería adaptable y tickets como enlaces nativos. Una barra de guardado persistente compartida por Datos y Ubicación, con protección del foco. |
 | `src/components/clientes/ClientIdentityHeader.vue` | Identidad común, contacto compacto, estado del titular y saldo global; slots conservan acciones y permisos del padre. |
 | `src/components/clientes/clientDetail.css` | Estilos limitados a `.client-workspace`, sin cambios de layout global ni dependencias nuevas. |
 | `src/components/clientes/ClientSectionCard.vue` | Clases de presentación; estilos nuevos solo se aplican dentro de la ficha. |
