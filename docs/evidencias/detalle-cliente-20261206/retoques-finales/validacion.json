@@ -1,0 +1,41 @@
+{
+  "result": "PASS",
+  "parentCommit": "4b2e12d07a8682b2b8ba24853293acdaf207c5f9",
+  "typecheck": "vue-tsc -b PASS",
+  "productionBuild": "vite build PASS",
+  "previewBuild": "vite build PASS",
+  "unitTests": 42,
+  "browserChecks": 191,
+  "focusedChecks": 76,
+  "captures": 18,
+  "viewports": [
+    1366,
+    1600,
+    1024,
+    390
+  ],
+  "timezones": [
+    "Pacific/Honolulu",
+    "Asia/Tokyo",
+    "America/Lima"
+  ],
+  "saveHandlerUnchanged": true,
+  "previousFindingsStillOpen": [
+    "Unsaved changes protection",
+    "Initial discounts load"
+  ],
+  "newQueries": 0,
+  "schedulerChanged": false,
+  "productionWrites": 0,
+  "push": false,
+  "merge": false,
+  "deploy": false,
+  "sourceSha256": {
+    "src/components/clientes/ClientServiceSaveBar.vue": "9d8c94bce82e083ae5235830cd91f20fe24003df6da56d6b08ebe32366d1a25b",
+    "src/components/clientes/ClientServiceActions.vue": "e3e06c92daf2e8a6758c6fef514f5763d5b5e59c45c43c442e9ea07abe1ccfd3",
+    "src/components/clientes/ClientActionIcon.vue": "b68c08740c363f33e86baad6332e8023a9bc9784b0b3b50276da927fc9374a6d",
+    "src/components/clientes/ContractFinanceSummary.vue": "261cd9dd21d297cd958e2cb2b93ace3daa02cadb09d929a7f960ea7d3d5ca326",
+    "src/components/clientes/clientDetail.css": "3a7700970c36efacaa7f32d78ce019d545d9674268f5149635471f841261fe7f",
+    "src/views/clientes/ClientServiceDetailView.vue": "05559c2e230dcf8cc2ffe568f951e0578c2f482744100971827461aef863b2cb"
+  }
+}

@@ -75,6 +75,9 @@ const pendingInvoices = computed(() => props.invoices.filter((i) => i.status ===
 const deudaPendienteCents = computed(() => pendingInvoices.value.reduce((n, i) => n + penCents(i.amount_due), 0));
 const lastPayment = computed(() => history.value?.payments.find((p) => !p.reversed_at) ?? null);
 const autoBilled = computed(() => props.invoices.some((i) => i.finance_origin === 'operational' || i.finance_origin === undefined));
+// Este indicador heredado solo encuentra antecedentes de facturas. El tipo
+// Invoice documenta operational como scheduler/manual; undefined tampoco
+// identifica su origen. No prueba generación automática ni scheduler activo.
 
 // Estado visual y "Plazo de gracia" — delegados a src/lib/contractFinanceStatus.ts
 // (puro, con pruebas aisladas) para que ambos usen SIEMPRE la misma base: la
@@ -158,7 +161,7 @@ async function confirmPayment() {
     await load(); emit('changed');
   } catch (e) { payError.value = e instanceof Error ? e.message : 'No se pudo registrar el pago. Reintenta con esta misma operación.'; } finally { paying.value = false; }
 }
-const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE', { timeZone: 'America/Lima' }) : '—');
+const dateLabel = formatDateLima;
 // cycle.coveredUntil/nextCycleDate/graceEndDate/promoCoverageThrough son DATE
 // puras (YYYY-MM-DD) ya calculadas en hora de Perú por el propio RPC —
 // formatDateLima (src/lib/financeMoney.ts, Fase 30) las reordena a
@@ -185,7 +188,7 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
       <p v-if="cycle.isCourtesy" class="text-sm text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 mb-3">
         Servicio de cortesía{{ cycle.courtesyReason ? ' — ' + cycle.courtesyReason : '' }}. La cortesía no genera nuevos cargos ni facturas automáticas. Los importes ya registrados se consultan por separado.
       </p>
-      <div v-if="cycle.reconciled" class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr))">
+      <div v-if="cycle.reconciled" class="client-finance-cycle-grid">
         <div class="surface p-3"><div class="text-xs text-slate-500">Mensualidad vigente</div><div class="text-lg font-semibold">{{ formatPen(cycle.monthlyFee) }}</div></div>
         <div class="surface p-3"><div class="text-xs text-slate-500">Modalidad</div><div class="text-sm font-medium">{{ cycle.billingModality === 'adelantado' ? 'Pago adelantado' : cycle.billingModality === 'cumplido' ? 'Pago cumplido' : '—' }}</div></div>
         <div class="surface p-3"><div class="text-xs text-slate-500">Día contractual</div><div class="text-sm font-medium">{{ cycle.billingDay ?? '—' }}</div></div>
@@ -193,7 +196,7 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
         <div class="surface p-3"><div class="text-xs text-slate-500">Servicio cubierto hasta</div><div class="text-sm font-medium">{{ formatDateLima(cycle.coveredUntil) }}</div></div>
         <div class="surface p-3"><div class="text-xs text-slate-500">Próxima mensualidad</div><div class="text-sm font-medium">{{ formatDateLima(cycle.nextCycleDate) }}</div></div>
         <div class="surface p-3"><div class="text-xs text-slate-500">Plazo de gracia</div><div class="text-sm font-medium">{{ displayGraceEndDate ? 'Hasta ' + formatDateLima(displayGraceEndDate) : (cycle.billingModality === 'cumplido' ? 'No aplica (pago cumplido)' : '—') }}</div></div>
-        <div class="surface p-3"><div class="text-xs text-slate-500">Facturación automática</div><div class="text-sm font-medium">{{ cycle.isCourtesy ? 'No aplica (cortesía)' : autoBilled ? 'Ya se generaron facturas automáticas' : 'Aún no se generó ninguna factura automática' }}</div></div>
+        <div class="surface p-3"><div class="text-xs text-slate-500">Generación automática registrada</div><div class="text-sm font-medium">{{ cycle.isCourtesy ? 'No aplica (cortesía)' : autoBilled ? 'Hay facturas; origen automático sin confirmar' : 'Sin antecedentes identificados' }}</div><p class="text-xs text-slate-500 mt-1">No indica si la automatización está habilitada.</p></div>
       </div>
       <div v-if="cycle.promo3plus1" class="text-sm text-violet-700 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2 mb-4">
         Promoción 3+1 aplicada{{ cycle.promoCoverageThrough ? ' — cobertura hasta ' + formatDateLima(cycle.promoCoverageThrough) : '' }}.
@@ -225,7 +228,7 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
         <p class="finance-help">{{ contract.contract_number }} · pagos parciales, completos o adelantados.</p>
         <template v-if="!review">
           <div v-if="pendingInvoices.length" class="finance-invoice-options">
-            <label v-for="i in pendingInvoices" :key="i.id"><input v-model="selected" type="checkbox" :value="i.id"><span>{{ i.invoice_number }} · {{ i.period_start }}</span><b>{{ formatPen(i.amount_due) }}</b></label>
+            <label v-for="i in pendingInvoices" :key="i.id"><input v-model="selected" type="checkbox" :value="i.id"><span>{{ i.invoice_number }} · {{ formatDateLima(i.period_start) }}</span><b>{{ formatPen(i.amount_due) }}</b></label>
           </div>
           <p v-else class="finance-help">Sin facturas pendientes — el dinero se registrará como anticipo (saldo a favor).</p>
           <div v-if="method === 'mixed'" class="finance-form-grid finance-mixed-parts">
@@ -247,7 +250,7 @@ const dateLabel = (v?: string | null) => (v ? new Date(v).toLocaleString('es-PE'
           <div class="finance-confirm-summary">
             <h3>Facturas afectadas</h3>
             <p v-for="i in pendingInvoices.filter((i) => selected.includes(i.id))" :key="i.id">
-              {{ i.invoice_number }} · {{ i.period_start }} <b>{{ formatPen(i.amount_due) }}</b>
+              {{ i.invoice_number }} · {{ formatDateLima(i.period_start) }} <b>{{ formatPen(i.amount_due) }}</b>
             </p>
             <p v-if="!selected.length" class="finance-help">Sin facturas seleccionadas — se registrará como anticipo (saldo a favor).</p>
             <h3>Desglose del pago</h3>

@@ -61,8 +61,24 @@
 .client-workspace .client-section label { font-size: 13px; color: #475569; }
 .client-workspace .client-section .max-w-lg,.client-workspace .client-section .max-w-2xl { max-width: none; }
 .client-workspace .client-section :is(.text-\[10px\],.text-\[11px\]) { font-size: 12px; }
-.client-workspace .client-save { margin: 10px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; background: #fff; border: 1px solid #dbe3ed; border-radius: 12px; box-shadow: 0 -3px 12px #0f172a08; }
-.client-save p { font-size: 12px; color: #64748b; }
+.client-workspace { --client-save-top: 12px; }
+.client-workspace .client-save { position: sticky; top: var(--client-save-top); z-index: 20; margin: 10px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; background: #fff; border: 1px solid #dbe3ed; border-radius: 12px; box-shadow: 0 3px 12px #0f172a0c; }
+.client-save p { font-size: 12px; line-height: 1.5; color: #475569; }
+.client-save-copy { min-width: 0; }
+.client-save .client-save-error { color: #b91c1c; margin-top: 5px; }
+.client-workspace:has(.client-save) [role=tabpanel] :is(input,select,textarea,button,[tabindex],[role=alert]) { scroll-margin-block-start: calc(var(--client-save-top) + var(--client-save-height, 88px) + 16px); }
+.client-finance-cycle-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+.client-finance-cycle-grid > div { min-width: 0; overflow-wrap: anywhere; }
+.client-service-menu { position: relative; }
+.client-more-actions { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 13px; font-weight: 600; color: #475569; background: white; cursor: pointer; }
+.client-more-actions:hover { background: #f8fafc; }
+.client-service-menu-panel { position: absolute; top: calc(100% + 6px); right: 0; width: 264px; max-width: calc(100vw - 48px); z-index: 25; padding: 5px; background: white; border: 1px solid #dbe3ed; border-radius: 10px; box-shadow: 0 8px 24px #0f172a1a; }
+.client-service-menu-panel button { display: block; width: 100%; padding: 10px 12px; text-align: left; font-size: 13px; line-height: 1.5; border-radius: 6px; cursor: pointer; }
+.client-service-menu-panel button:hover { background: #f1f5f9; }
+.client-service-menu-panel .client-menu-warning { color: #92400e; }
+.client-service-menu-panel .client-menu-danger { color: #b91c1c; }
+.client-workspace :is(.text-slate-400,.text-slate-500) { color: #526176; }
+.client-workspace :is(.client-label,.client-contact-address,.client-summary-data dt,.client-date-group dt,.client-preference-copy p,.client-inline-help,.client-ticket small) { color: #526176; }
 .client-workspace .client-empty { padding: 18px; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b; font-size: 13px; background: #f8fafc; }
 .client-workspace .client-gallery { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
 .client-workspace .client-gallery > div { padding: 12px; box-shadow: none; border-radius: 10px; }
@@ -80,7 +96,9 @@
 .client-equipment-row > div:last-child { flex-wrap: wrap; gap: 10px; }
 .client-equipment-row .font-mono { display: inline-block; }
 @media (max-width: 1100px) { .client-identity-actions { width: 100%; justify-content: flex-end; } .client-global { gap: 16px; } }
+@media (max-width: 1100px) { .client-finance-cycle-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 767px) {
+  .client-workspace { --client-save-top: 72px; }
   .client-workspace main { padding: 16px; }
   .client-identity { padding: 16px; gap: 12px; }
   .client-avatar { width: 40px; height: 40px; border-radius: 12px; font-size: 15px; }
@@ -99,13 +117,16 @@
   .client-workspace .client-section { padding: 16px; }
   .client-workspace .client-section-head { flex-wrap: wrap; }
   .client-workspace .client-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .client-workspace .client-save { flex-wrap: wrap; }
+  .client-workspace .client-save { align-items: center; gap: 10px; padding: 10px 12px; }
+  .client-save-copy { flex: 1; }
+  .client-save button { font-size: 13px; padding-inline: 12px; }
+  .client-service-menu { margin-left: auto; }
   .client-workspace .client-section .flex:has(> .field-input) { flex-wrap: wrap; }
   .client-workspace .client-section .flex:has(> .font-mono) { flex-wrap: wrap; }
   .client-equipment-row > div { width: 100%; }
 }
 
-.client-workspace .client-save-bottom { margin-top: 0; box-shadow: none; }
+@media (max-width: 480px) { .client-finance-cycle-grid { grid-template-columns: minmax(0,1fr); } }
 
 /* Ajustes puntuales de controles: conservan el formulario y sus operaciones. */
 .client-preference { border: 1px solid #dbe3ed; border-radius: 10px; padding: 12px; margin-top: 10px; }

@@ -7,6 +7,8 @@ import AppLayout from '@/components/layout/AppLayout.vue';
 import ClientIdentityHeader from '@/components/clientes/ClientIdentityHeader.vue';
 import ClientPreferenceSwitch from '@/components/clientes/ClientPreferenceSwitch.vue';
 import ClientActionIcon from '@/components/clientes/ClientActionIcon.vue';
+import ClientServiceSaveBar from '@/components/clientes/ClientServiceSaveBar.vue';
+import ClientServiceActions from '@/components/clientes/ClientServiceActions.vue';
 import '@/components/clientes/clientDetail.css';
 import ClientSectionCard from '@/components/clientes/ClientSectionCard.vue';
 import ContractFinanceSummary from '@/components/clientes/ContractFinanceSummary.vue';
@@ -35,6 +37,7 @@ import { syncOltZoneForContract, OLT_ZONE_SYNC_ROLES } from '@/lib/ontZoneSync';
 import { EQUIPMENT_TYPE_LABEL, EQUIPMENT_TYPE_OPTIONS } from '@/lib/equipmentPhotoType';
 import { resolveOntPlanName } from '@/lib/ontPlanDisplay';
 import { nextCycleDate, billingModalityLabels } from '@/lib/billingCycle';
+import { formatDateLima } from '@/lib/financeMoney';
 import { countOcupadosReales, occupiesCommercialCapacity, COMMERCIAL_STATUS_LABEL, COMMERCIAL_STATUS_CLASS } from '@/lib/napOccupancy';
 import {
   NAP_CLIENT_LIMIT,
@@ -149,7 +152,7 @@ const emissionDuePreview = computed(() => {
   const emissionDate = new Date(now.getFullYear(), now.getMonth(), day);
   const dueDate = new Date(emissionDate);
   dueDate.setDate(dueDate.getDate() + 7);
-  const fmt = (d: Date) => d.toLocaleDateString('es', { day: '2-digit', month: 'short' });
+  const fmt = (d: Date) => formatDateLima(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   return { emission: fmt(emissionDate), due: fmt(dueDate) };
 });
 
@@ -163,7 +166,7 @@ const commercialDuePreview = computed(() => {
   if (!c?.finance_billing_modality || !c.finance_billing_day) return null;
   const todayISO = new Date().toISOString().slice(0, 10);
   const nextDue = nextCycleDate(todayISO, c.finance_billing_day);
-  const fmt = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('es', { day: '2-digit', month: 'short' });
+  const fmt = formatDateLima;
   return {
     modality: billingModalityLabels[c.finance_billing_modality],
     due: fmt(nextDue),
@@ -1550,17 +1553,19 @@ onMounted(async () => {
       <section class="client-service-banner" aria-label="Servicio seleccionado">
         <div><p class="client-eyebrow">Servicio seleccionado · {{ contract.contract_number }}</p><h2>{{ contract.installation_address || 'Sin dirección de instalación' }}</h2><p>{{ contract.plans?.name || 'Sin plan registrado' }} · S/ {{ Number(contract.monthly_fee).toFixed(2) }} al mes <span v-if="contract.client_code">· {{ contract.client_code }}</span></p></div>
         <div class="client-service-actions"><div class="client-service-status"><span>Estado del servicio</span><span class="badge" :class="STATUS_CLASS[contract.status]">{{ STATUS_LABEL[contract.status] }}</span></div>
+          <ClientServiceActions v-if="canDeleteContracts || (canCancelUnfulfilled && contract.status !== 'cancelled')" v-slot="{ close }">
           <button
             v-if="canCancelUnfulfilled && contract.status !== 'cancelled'"
             type="button"
-            class="text-xs text-amber-600 hover:text-amber-700"
-            @click="openCancelUnfulfilledModal"
+            role="menuitem" tabindex="-1" class="client-menu-warning"
+            @click="close(); openCancelUnfulfilledModal()"
           >
             Cancelar contratación no instalada
           </button>
-          <button v-if="canDeleteContracts" type="button" class="text-xs text-red-500/80 hover:text-red-600" @click="handleDeleteContract">
-            Eliminar
+          <button v-if="canDeleteContracts" type="button" role="menuitem" tabindex="-1" class="client-menu-danger" @click="close(); handleDeleteContract()">
+            Eliminar servicio
           </button>
+          </ClientServiceActions>
 
         </div>
       </section>
@@ -1578,16 +1583,10 @@ onMounted(async () => {
       </nav>
 
       <!-- Barra de guardado (Datos del servicio / Ubicación comparten el mismo contractForm) -->
-      <div
+      <ClientServiceSaveBar
         v-if="activeTab === 'datos' || activeTab === 'ubicacion'"
-        class="client-save"
-      >
-        <p v-if="contractError" class="text-sm text-red-600">{{ contractError }}</p>
-        <p v-else class="text-xs text-slate-400">Los cambios se guardan para todo el servicio (no solo esta pestaña).</p>
-        <button type="button" :disabled="savingContract" class="btn-primary shrink-0" @click="handleSaveContract">
-          {{ savingContract ? 'Guardando...' : 'Guardar cambios' }}
-        </button>
-      </div>
+        :saving="savingContract" :error="contractError" @save="handleSaveContract"
+      />
 
       <section :id="'service-panel-' + activeTab" role="tabpanel" :aria-labelledby="'service-tab-' + activeTab" tabindex="0">
       <!-- ---- Resumen ---- -->
@@ -1609,7 +1608,7 @@ onMounted(async () => {
           <ClientSectionCard title="Facturación del contrato" subtitle="El estado administrativo no confirma conexión ni ausencia de deuda">
             <template #actions><button class="client-link" @click="activeTab = 'facturacion'">Ver facturación →</button></template>
             <p class="text-sm mb-2">{{ contract.is_courtesy ? 'Servicio de cortesía' : contract.finance_reconciled_at ? 'Apertura financiera registrada' : 'Pendiente de conciliación financiera' }}</p>
-            <p class="text-sm text-slate-500">{{ invoicesError ? 'Facturas no disponibles.' : loadingInvoices ? 'Cargando facturas…' : invoices.length + ' facturas registradas en este contrato.' }} Consulta deuda, cobertura y pagos en Facturación.</p>
+            <p class="text-sm text-slate-500">{{ invoicesError ? 'Facturas no disponibles.' : loadingInvoices ? 'Cargando facturas…' : invoices.length + (invoices.length === 1 ? ' factura registrada' : ' facturas registradas') + ' en este contrato.' }} Consulta deuda, cobertura y pagos en Facturación.</p>
           </ClientSectionCard>
         </div>
         <div class="client-summary-links"><button class="client-link" @click="activeTab = 'fotos'">Ver fotos de instalación →</button><button class="client-link" @click="activeTab = 'soporte'">Ver soporte del servicio →</button></div>
@@ -2122,9 +2121,9 @@ onMounted(async () => {
             <tbody>
               <tr v-for="inv in invoices" :key="inv.id" class="border-t border-slate-200 hover:bg-slate-50 cursor-pointer" @click="router.push('/facturacion')">
                 <td class="px-4 py-3 font-mono text-xs">{{ inv.invoice_number }}</td>
-                <td class="px-4 py-3 text-slate-600 text-xs">{{ inv.period_start }} → {{ inv.period_end }}</td>
+                <td class="px-4 py-3 text-slate-600 text-xs">{{ formatDateLima(inv.period_start) }} → {{ formatDateLima(inv.period_end) }}</td>
                 <td class="px-4 py-3">S/ {{ Number(inv.amount).toFixed(2) }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ inv.due_date }}</td>
+                <td class="px-4 py-3 text-slate-600">{{ formatDateLima(inv.due_date) }}</td>
                 <td class="px-4 py-3">
                   <span class="badge" :class="INVOICE_STATUS_CLASS[inv.status]">{{ INVOICE_STATUS_LABEL[inv.status] }}</span>
                 </td>
@@ -2234,18 +2233,17 @@ onMounted(async () => {
           <router-link
             v-if="canCreateTickets"
             :to="`/soporte?client_id=${clientId}&contract_id=${contractId}`"
-            class="text-xs text-sky-700 hover:text-sky-700"
+            class="client-invoice-action client-invoice-action-primary"
           >
-            + Nuevo ticket
+            <ClientActionIcon name="ticket" />Nuevo ticket
           </router-link>
         </template>
         <p v-if="loadingTickets" class="text-slate-500 text-sm">Cargando...</p>
         <p v-else-if="!tickets.length" class="text-slate-500 text-sm">Sin tickets registrados para este servicio.</p>
-        <div v-else class="client-tickets"><router-link v-for="t in tickets" :key="t.id" :to="`/soporte/${t.id}`" class="client-ticket"><div><small>{{ t.ticket_number }} · {{ t.created_at.slice(0, 10) }}</small><strong>{{ t.title }}</strong><small>Ver ticket →</small></div><span class="badge" :class="TICKET_STATUS_CLASS[t.status]">{{ TICKET_STATUS_LABEL[t.status] }}</span></router-link></div>
+        <div v-else class="client-tickets"><router-link v-for="t in tickets" :key="t.id" :to="`/soporte/${t.id}`" class="client-ticket"><div><small>{{ t.ticket_number }} · {{ formatDateLima(t.created_at) }}</small><strong>{{ t.title }}</strong><small>Ver ticket →</small></div><span class="badge" :class="TICKET_STATUS_CLASS[t.status]">{{ TICKET_STATUS_LABEL[t.status] }}</span></router-link></div>
       </ClientSectionCard>
       </div>
       </section>
-      <div v-if="activeTab === 'datos' || activeTab === 'ubicacion'" class="client-save client-save-bottom"><p>Guardar Datos del servicio y Ubicación de este contrato.</p><button type="button" :disabled="savingContract" class="btn-primary" @click="handleSaveContract">{{ savingContract ? 'Guardando...' : 'Guardar cambios' }}</button></div>
     </template>
 
     <Teleport to="body">
@@ -2263,8 +2261,8 @@ onMounted(async () => {
               <p><span class="text-slate-500">Password:</span> <span class="font-mono">{{ iptvDetail.password }}</span></p>
               <p><span class="text-slate-500">Estado:</span> {{ iptvDetail.status || '—' }}</p>
               <p><span class="text-slate-500">Conexiones max:</span> {{ iptvDetail.maxConnections || '—' }}</p>
-              <p><span class="text-slate-500">Vencimiento:</span> {{ iptvDetail.expiration || 'Sin vencimiento' }}</p>
-              <p><span class="text-slate-500">Ultima conexion:</span> {{ iptvDetail.lastConnection || '—' }}</p>
+              <p><span class="text-slate-500">Vencimiento:</span> {{ iptvDetail.expiration ? formatDateLima(iptvDetail.expiration) : 'Sin vencimiento' }}</p>
+              <p><span class="text-slate-500">Ultima conexion:</span> {{ formatDateLima(iptvDetail.lastConnection) }}</p>
             </div>
             <p v-else class="text-sm text-amber-600 mb-3">No se pudo cargar el detalle de la linea.</p>
 

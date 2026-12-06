@@ -4,15 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { runClientControlChecks } from './client-control-checks.mjs';
+import { runClientFinalChecks } from './client-final-checks.mjs';
 const base='http://127.0.0.1:5196', output=process.env.CLIENT_DETAIL_OUTPUT || 'docs/evidencias/detalle-cliente-20261206';
 await mkdir(output,{recursive:true});
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--disable-extensions','--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1;localhost','--remote-debugging-port=0','--user-data-dir='+await mkdtemp(join(tmpdir(),'rayco-client-')),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
-let ws, sequence=0, lastStep='inicio'; const pending=new Map(),errors=[],external=[],checks=[];
+let ws, sequence=0, lastStep='inicio'; const pending=new Map(),errors=[],external=[],checks=[],dialogs=[];
 const check=(value,label)=>{assert(value,label);checks.push(label);};
 try {
   const endpoint=await new Promise((resolve,reject)=>{let log='';const timer=setTimeout(()=>reject(Error('Chrome timeout')),20000);chrome.stderr.on('data',b=>{log+=b;const m=log.match(/DevTools listening on (ws:\/\/\S+)/);if(m){clearTimeout(timer);resolve(m[1]);}});chrome.on('error',reject);});
   ws=new WebSocket(endpoint);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);if(m.method==='Network.requestWillBeSent'){const u=m.params.request.url;if(!u.startsWith(base)&&!u.startsWith('data:'))external.push(u);}};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);if(m.method==='Network.requestWillBeSent'){const u=m.params.request.url;if(!u.startsWith(base)&&!u.startsWith('data:'))external.push(u);}if(m.method==='Page.javascriptDialogOpening'){dialogs.push(m.params);ws.send(JSON.stringify({id:++sequence,method:'Page.handleJavaScriptDialog',params:{accept:false},sessionId:m.sessionId}));}};
   const send=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++sequence;const timer=setTimeout(()=>reject(Error('CDP timeout '+method)),20000);pending.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject});ws.send(JSON.stringify({id,method,params,sessionId}));});
   const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
   const c=(method,params={})=>send(method,params,sessionId);
@@ -87,8 +88,10 @@ try {
   for(const role of ['ADMIN','SUPERADMIN','FACTURACION','SOPORTE']){
     await open('single',role);await tab('datos');
     const admin=['ADMIN','SUPERADMIN'].includes(role);
-    check(await evaluate('!![...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Eliminar")')===admin,'Permiso eliminar: '+role);
+    if(admin) await click('Más acciones');
+    check(await evaluate('!![...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Eliminar servicio")')===admin,'Permiso eliminar: '+role);
     check(await evaluate('!![...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Cancelar contratación no instalada")')===(role==='SUPERADMIN'),'Permiso cancelar no instalada: '+role);
+    if(admin) await click('Más acciones');
     check(await evaluate('!!document.querySelector("input[type=checkbox][disabled]")')===!admin,'Permiso interruptor de deuda: '+role);
     check(await evaluate('document.body.innerText.includes("Agregar equipo")')===admin,'Inventario restringido: '+role);
     await tab('soporte');check(await evaluate('!!document.querySelector("a[href*=contract_id]")')===admin,'Nuevo ticket por rol: '+role);
@@ -120,6 +123,7 @@ try {
   for(const name of ['resumen','datos','ubicacion','facturacion','fotos','soporte']){await tab(name);await noOverflow('móvil '+name);await shot('06-movil-'+name,true);}
   await viewport(360,800);await noOverflow('móvil 360');
   if (process.argv.includes('--controls')) await runClientControlChecks({ c, evaluate, until, check, click, tab, fill, open, viewport });
+  if (process.argv.includes('--final')) await runClientFinalChecks({ c, evaluate, until, check, click, tab, fill, open, viewport, dialogs });
   check(external.length===0,'Cero solicitudes externas');
   check(await evaluate('__clientLab.blocked.length===0'),'Sin intentos de escritura fuera del laboratorio');
   check(errors.length===0,'Sin excepciones JavaScript');

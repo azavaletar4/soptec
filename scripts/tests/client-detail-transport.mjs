@@ -24,7 +24,7 @@ export function installTransport() {
   const tickets = scenario === 'incomplete' ? [] : contracts.map((c,i) => ({ id: id(90+i), contract_id: c.id, ticket_number: 'TK-DEMO-00'+(i+1), title: i ? 'Revisión de servicio en el local' : 'Revisión de señal en segundo piso', status: 'open', created_at: '2026-12-05T16:30:00Z' }));
   const equipmentPhotos = scenario === 'incomplete' ? [] : contracts.flatMap((c,i) => ['modem','tv_box'].map((type,j) => ({ id: id(120+i*2+j), client_id: client.id, contract_id: c.id, equipment_type: type, storage_path: 'demo/'+c.id+'/equipment-'+type+'.svg', status: 'approved' })));
   const discounts = [];
-  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false, discountMode: 'success', equipmentMode: 'success', failEquipmentLoad: false };
+  const lab = window.__clientLab = { id, scenario, role, calls: [], blocked: [], unknown: [], contracts, client, invoices, history: { payments: [], adjustments: [], audit: [] }, saveMode: 'success', pending: [], delay: null, failInvoices: false, failCycle: false, discountMode: 'success', equipmentMode: 'success', failEquipmentLoad: false };
   const json = (v, status = 200, head = false) => new Response(head ? null : JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json', 'Content-Range': '0-' + Math.max(0,(Array.isArray(v) ? v.length : 1)-1) + '/' + (Array.isArray(v) ? v.length : 1) } });
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
@@ -44,7 +44,7 @@ export function installTransport() {
     if (path.includes('/rest/v1/rpc/')) {
       const c = contracts.find(c => c.id === body?.p_contract_id) || contracts[0];
       if (table === 'finance_contract_cycle_status') return lab.failCycle ? json({ message: 'Erreur de consulta simulada' }, 500) : json({ contractId: c.id, reconciled: !!c.finance_reconciled_at, isCourtesy: c.is_courtesy, courtesyReason: c.courtesy_reason, monthlyFee: c.monthly_fee, status: c.status, debtHoldStatus: 'none', billingModality: 'adelantado', billingDay: 10, graceDays: 7, coveredUntil: '2026-11-09', nextCycleDate: '2026-12-10', graceEndDate: '2026-12-17', promo3plus1: false, asOf: '2026-12-06' });
-      if (table === 'finance_history') return json({ payments: [], adjustments: [], audit: [] });
+      if (table === 'finance_history') return json(lab.history);
       if (table === 'finance_cash_status') return json({ enabled: false });
       if (table === 'finance_schedule_compensation') {
         if (lab.discountMode === 'pending') await new Promise(resolve => lab.pending.push(resolve));
@@ -64,6 +64,7 @@ export function installTransport() {
         contracts.push(created); return json(created);
       }
       if (method === 'PATCH' && table === 'service_contracts') {
+        if (lab.saveMode === 'pending') await new Promise(resolve => lab.pending.push(resolve));
         if (lab.saveMode === 'error') return json({ message: 'Guardado simulado rechazado' }, 400);
         const c = contracts.find(c => c.id === filter('id')); Object.assign(c, body); return json(c);
       }

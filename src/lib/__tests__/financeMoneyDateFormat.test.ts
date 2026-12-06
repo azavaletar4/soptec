@@ -17,3 +17,10 @@ test('formatDateLima: vacío/null/undefined da un guion, nunca "Invalid Date"', 
 test('formatDateLima: un valor que no es fecha ISO se devuelve tal cual (nunca se oculta)', () => {
   assert.equal(formatDateLima('no-es-fecha'), 'no-es-fecha');
 });
+
+test('formatDateLima: conserva el día escrito en timestamps cercanos a medianoche y cambios de año', () => {
+  assert.equal(formatDateLima('2026-12-01T00:30:00Z'), '01/12/2026');
+  assert.equal(formatDateLima('2026-12-31T23:45:00-11:00'), '31/12/2026');
+  assert.equal(formatDateLima('2027-01-01T00:15:00+14:00'), '01/01/2027');
+  assert.equal(formatDateLima('2028-02-29'), '29/02/2028');
+});

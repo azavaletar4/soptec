@@ -12,9 +12,9 @@ export const config = {
     transformIndexHtml: { order: 'pre', handler: html => html.replace('/src/main.ts', '/scripts/tests/client-detail-entry.mjs').replace(/<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/gs, '') },
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {
-        const review = req.url.match(/^\/revision\/(controles\/)?([a-z0-9-]+\.png|index\.html|resultado\.json)$/);
+        const review = req.url.match(/^\/revision\/(controles\/|final\/)?([a-z0-9-]+\.png|index\.html|resultado\.json)$/);
         if (review) {
-          const file = resolve('docs/evidencias/detalle-cliente-20261206', review[1] ? 'ajustes-controles' : '', review[2]);
+          const file = resolve('docs/evidencias/detalle-cliente-20261206', review[1] === 'final/' ? 'retoques-finales' : review[1] ? 'ajustes-controles' : '', review[2]);
           if (!existsSync(file)) { res.statusCode = 404; return res.end(); }
           res.setHeader('Content-Type', file.endsWith('.png') ? 'image/png' : file.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8');
           return res.end(readFileSync(file));
