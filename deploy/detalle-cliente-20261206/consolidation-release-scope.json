@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "sourceCommit": "7bca47b3a51d8a3fabe84aacce64f679c2da017a",
+  "backendSources": [],
+  "frontendSources": [
+    "src/views/clientes/ClientDetailView.vue",
+    "src/views/clientes/ClientServiceDetailView.vue",
+    "src/components/clientes/ClientIdentityHeader.vue",
+    "src/components/clientes/ClientSectionCard.vue",
+    "src/components/clientes/ClientServiceSaveBar.vue",
+    "src/components/clientes/ClientServiceActions.vue",
+    "src/components/clientes/ClientActionIcon.vue",
+    "src/components/clientes/ClientPreferenceSwitch.vue",
+    "src/components/clientes/ContractFinanceSummary.vue",
+    "src/components/clientes/clientDetail.css",
+    "src/lib/__tests__/financeMoneyDateFormat.test.ts"
+  ],
+  "frontendAssets": [
+    "assets/ClientDetailView.js",
+    "assets/ClientServiceDetailView.js"
+  ],
+  "notes": "Integra ui/detalle-cliente-20261206 (f31a49b+3b05a07+4b2e12d+e162ed8+bd6ee52) sobre integration/ficha-onu-aprobada-20261205 (9539251), mas la correccion local de Claude para los dos hallazgos pendientes (salida sin protección + carga inicial de descuentos), commit 7bca47b sobre bd6ee52. backendSources vacio a proposito: sin cambios de servidor en este release (evitar COMPOSE_MERGE_CROSS_CONTAMINATION_backend / FINANCE_AUTO_INVOICE_CONTRACT_IDS). frontendAssets es una estimacion por nombre de componente para build real; reconfirmar los nombres de chunk exactos (pueden incluir sufijos _vue_type_script_setup_true_lang) contra el build real antes de ejecutar la accion build remota."
+}
