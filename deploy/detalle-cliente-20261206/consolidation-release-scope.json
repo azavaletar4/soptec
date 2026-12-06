@@ -17,7 +17,43 @@
   ],
   "frontendAssets": [
     "assets/ClientDetailView.js",
-    "assets/ClientServiceDetailView.js"
+    "assets/ClientServiceDetailView.js",
+    "assets/ClientServiceDetailView.css",
+    "assets/AsistenciaView.js",
+    "assets/AuthorizeOnuModal.vue_vue_type_script_setup_true_lang.js",
+    "assets/CajaChicaView.js",
+    "assets/CampoTrabajoDetailView.js",
+    "assets/ClientServiceDetailView.vue_vue_type_script_setup_true_lang.js",
+    "assets/DateRangeFilter.vue_vue_type_script_setup_true_lang.js",
+    "assets/FacturacionView.js",
+    "assets/FinanceDueInvoices.js",
+    "assets/FinanceReconciliation.js",
+    "assets/InventarioAlbumView.js",
+    "assets/InventarioConciliacionView.js",
+    "assets/InventorySearchResults.vue_vue_type_script_setup_true_lang.js",
+    "assets/MikrotikDetailView.js",
+    "assets/MikrotikDevicesView.js",
+    "assets/MixedPaymentReceipt.vue_vue_type_script_setup_true_lang.js",
+    "assets/OltDetailView.js",
+    "assets/OltDevicesView.js",
+    "assets/OperacionesHoyView.js",
+    "assets/RedMapView.js",
+    "assets/Tr069View.js",
+    "assets/WorkOrderPointsEditor.vue_vue_type_script_setup_true_lang.js",
+    "assets/index.css",
+    "assets/index.js",
+    "assets/nativeApp.js",
+    "assets/olt.js",
+    "assets/useOntEvidenceClock.js",
+    "assets/usePersonalRead.js",
+    "assets/useToast.js",
+    "assets/useWorkOrderFinality.js",
+    "assets/vue3-apexcharts.js"
   ],
-  "notes": "Integra ui/detalle-cliente-20261206 (f31a49b+3b05a07+4b2e12d+e162ed8+bd6ee52) sobre integration/ficha-onu-aprobada-20261205 (9539251), mas la correccion local de Claude: 7bca47b (hallazgos 1 y 2 del informe: salida sin proteccion + carga inicial de descuentos), a4e276a (documental, primer alcance) y 9060081 (cierre: beforeunload para recarga/cierre de pestaña + correccion del propio script --controls, que dejaba un borrador de cortesia sin limpiar antes de una recarga real). backendSources vacio a proposito: sin cambios de servidor en este release (evitar COMPOSE_MERGE_CROSS_CONTAMINATION_backend / FINANCE_AUTO_INVOICE_CONTRACT_IDS). frontendAssets es una estimacion por nombre de componente para build real; reconfirmar los nombres de chunk exactos (pueden incluir sufijos _vue_type_script_setup_true_lang) contra el build real antes de ejecutar la accion build remota."
+  "frontendGraphTransition": {
+    "before": "78923448f1c90a1fc484caee26af6c3a6ba6141bfb9bb507cdf51462fefc655f",
+    "after": "338c241a1436cdf68e12e66e61b497ec9adb3c30f48907737223054c382adcde",
+    "added": ["assets/ClientServiceDetailView.css"],
+    "removed": []
+  }
 }
