@@ -63,7 +63,7 @@ try {
   // 5) Acceso "Ubicación del servicio" abre el contrato correcto, flujo
   //    existente (misma ruta que ClientServiceDetailView.vue ya usa).
   const href = await evaluate(`[...${pendingSection()}.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('CTR-DEMO-0001')).querySelector('a[href*="/servicios/"]').getAttribute('href')`);
-  check(href === `/clientes/${await evaluate('window.__zonasLab.id(3001)')}/servicios/${await evaluate('window.__zonasLab.id(5001)')}`,'Enlace "Ubicación del servicio" apunta al cliente/contrato correcto: '+href);
+  check(href === `/clientes/${await evaluate('window.__zonasLab.id(3001)')}/servicios/${await evaluate('window.__zonasLab.id(5001)')}?tab=ubicacion`,'Enlace "Ubicación del servicio" apunta al cliente/contrato correcto y abre directo la pestaña Ubicación: '+href);
   const titularHref = await evaluate(`[...${pendingSection()}.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('CTR-DEMO-0001')).querySelector('a[href^="/clientes/"]').getAttribute('href')`);
   check(titularHref === `/clientes/${await evaluate('window.__zonasLab.id(3001)')}`,'Enlace del titular apunta a la ficha de cliente correcta: '+titularHref);
 

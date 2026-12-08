@@ -266,7 +266,7 @@ async function handleDelete(zone: Zone) {
                   <span class="badge" :class="COMMERCIAL_STATUS_CLASS[s.status]">{{ COMMERCIAL_STATUS_LABEL[s.status] }}</span>
                 </td>
                 <td class="px-3 py-2 text-right">
-                  <router-link :to="`/clientes/${s.clientId}/servicios/${s.contractId}`" class="text-xs text-sky-700 hover:underline">
+                  <router-link :to="{ path: `/clientes/${s.clientId}/servicios/${s.contractId}`, query: { tab: 'ubicacion' } }" class="text-xs text-sky-700 hover:underline">
                     Ubicación del servicio
                   </router-link>
                 </td>

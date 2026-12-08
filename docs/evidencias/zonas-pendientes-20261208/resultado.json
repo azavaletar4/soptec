@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-08T19:18:00.190Z",
+  "at": "2026-12-08T19:42:35.418Z",
   "checks": [
     "Servicio con zona y sin NAP aparece sin necesitar ONT",
     "Servicio con NAP ya asignada no aparece entre los pendientes",
@@ -10,7 +10,7 @@
     "Estado \"Cancelado\" visible con su propia etiqueta, no confundido con vigente",
     "Relación inconsistente nunca aparece como fila con titular inventado",
     "Relación inconsistente contada aparte explícitamente, no mezclada ni silenciada",
-    "Enlace \"Ubicación del servicio\" apunta al cliente/contrato correcto: /clientes/00000000-0000-4000-8000-000000003001/servicios/00000000-0000-4000-8000-000000005001",
+    "Enlace \"Ubicación del servicio\" apunta al cliente/contrato correcto y abre directo la pestaña Ubicación: /clientes/00000000-0000-4000-8000-000000003001/servicios/00000000-0000-4000-8000-000000005001?tab=ubicacion",
     "Enlace del titular apunta a la ficha de cliente correcta: /clientes/00000000-0000-4000-8000-000000003001",
     "Error de fuente NAP se muestra explícito, nunca como \"0 pendientes\"",
     "Con error de fuente, no se renderiza ninguna tabla (ni vacía ni parcial)",
