@@ -280,11 +280,19 @@ oltRoutes.get('/:id/health', requireRole(...STAFF_READ), async (c) => {
   const device = await getDeviceOrNull(c.req.param('id'));
   if (!device) return c.json({ error: 'OLT no encontrada' }, 404);
 
-  const { data: cache } = await supabaseAdmin
+  const { data: cache, error: cacheError } = await supabaseAdmin
     .from('olt_sync_cache')
     .select('uptime_hours, uptime_raw, temperature, load, checked_at')
     .eq('olt_device_id', device.id)
     .maybeSingle();
+
+  // Mismo criterio que /:id/summary (hallazgo Codex #3): un fallo real de
+  // Supabase no puede devolver la misma forma que "sin telemetria todavia"
+  // (uptime:null, []) con HTTP 200 — el panel lo mostraria como estado sano.
+  if (cacheError) {
+    console.error(`[olt/health] fallo al leer olt_sync_cache de ${device.id}:`, cacheError);
+    return c.json({ error: 'No se pudo consultar la telemetría guardada de la OLT' }, 502);
+  }
 
   return c.json({
     uptime: cache?.uptime_raw ? { raw: cache.uptime_raw, totalHours: cache.uptime_hours ?? 0 } : null,

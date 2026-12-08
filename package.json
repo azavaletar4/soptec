@@ -34,6 +34,7 @@
     "test:job-work-sessions-sql": "node --import tsx --test server/tests/jobWorkSessions.sql.test.ts",
     "test:closed-orders-sql": "node --import tsx --test server/tests/closedOrders.sql.test.ts",
     "test:olt-alert-log-sql": "node --import tsx --test server/tests/oltAlertLog.sql.test.ts",
+    "test:olt-summary-health": "node --experimental-test-module-mocks --import tsx --test server/src/routes/__tests__/oltSummaryHealth.test.ts",
     "test:technician-custody-sql": "node --import tsx --test server/tests/technicianCustody.sql.test.ts",
     "test:custody-required-materials-sql": "node --import tsx --test server/tests/custodyRequiredMaterials.sql.test.ts",
     "test:material-delivery-validated-sql": "node --import tsx --test server/tests/materialDeliveryValidated.sql.test.ts",
