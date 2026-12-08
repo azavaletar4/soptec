@@ -96,6 +96,16 @@ try {
   check(await evaluate('document.body.innerText.includes("No se pudo cargar la información de cajas NAP")'),'Error de fuente NAP visible en lenguaje sencillo, con reintento');
   await shot('04-nap-fuente-no-disponible');
 
+  // Enlace directo (carga en frío, no interacción SPA) con zona Y NAP ya en
+  // la URL: hallazgo real en producción — el watcher de "limpiar NAP
+  // incompatible" se disparaba ANTES de que napOptionsAll terminara de
+  // cargar y, al no encontrar la NAP todavía, la trataba como incompatible
+  // y la borraba de la URL. Corregido ignorando esa limpieza mientras la
+  // fuente de NAP sigue cargando.
+  await load('&zone=00000000-0000-4000-8000-000000000030&nap=00000000-0000-4000-8000-000000000050');
+  check(await evaluate(`document.querySelector(${JSON.stringify(napSelect())}).value==='00000000-0000-4000-8000-000000000050'`),'Enlace directo con zona+NAP conserva ambos filtros tras la carga en frío (no se pierde el NAP por la carrera de carga)');
+  check((new URL(await evaluate('location.href'))).searchParams.get('nap')==='00000000-0000-4000-8000-000000000050','La URL conserva el parámetro nap tras la carga en frío');
+
   // Escritorio/móvil (requisito explícito de la tarea).
   await load();await fill(zoneSelect(),'00000000-0000-4000-8000-000000000030');await noOverflow();await shot('05-nap-escritorio');
   await viewport(390,844);await noOverflow();await shot('06-nap-movil');

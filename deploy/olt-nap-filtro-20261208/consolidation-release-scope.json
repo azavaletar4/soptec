@@ -1,22 +1,11 @@
 {
   "version": 1,
-  "sourceCommit": "edbdd3d1a4a34c59ed04f25801ff548cd001b1f0",
+  "sourceCommit": "02d1817361fd387ece9f23bfe91dbafedcea3f3e",
   "backendSources": [],
   "frontendSources": [
-    "src/lib/napOccupancy.ts",
-    "src/lib/napPendingAssignment.ts",
-    "src/lib/oltDetailPresentation.ts",
-    "src/views/olt/OltDetailView.vue",
-    "src/views/zonas/ZonasView.vue",
-    "src/lib/__tests__/napOccupancy.test.ts",
-    "src/lib/__tests__/napPendingAssignment.test.ts",
-    "src/lib/__tests__/oltDetailPresentation.test.ts"
+    "src/views/olt/OltDetailView.vue"
   ],
   "frontendAssets": [
-    "assets/OltDetailView.css",
-    "assets/OltDetailView.js",
-    "assets/ZonasView.js",
-    "assets/index.js",
-    "assets/napOccupancy.js"
+    "assets/OltDetailView.js"
   ]
 }

@@ -153,8 +153,12 @@ const napOptions = computed(() => {
     return [...scoped].sort((a, b) => compareNapName(a.name, b.name));
 });
 // Al cambiar a una zona comercial puntual, una caja NAP elegida de otra zona queda incompatible — se limpia (nunca se reasigna sola).
+// Mientras la fuente de NAP sigue cargando (p. ej. justo al abrir un enlace
+// directo con zona+NAP en la URL), napOptionsAll todavia esta vacio — nunca
+// se decide "incompatible" sobre datos incompletos, o se perderia una NAP
+// valida de la URL solo por la carrera de carga inicial.
 watch(zoneFilter, zf => {
-    if (!napFilter.value || napFilter.value === 'none')
+    if (napSourceLoading.value || !napFilter.value || napFilter.value === 'none')
         return;
     if (zf && zf !== 'unassigned') {
         const nap = napOptionsAll.value.find(n => n.id === napFilter.value);

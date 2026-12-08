@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-08T18:43:24.845Z",
+  "at": "2026-12-08T19:52:50.812Z",
   "checks": [
     "Orden natural de cajas NAP en la zona Norte: [\"Todas las NAP\",\"Sin NAP asignada\",\"PON 1 - 01\",\"PON 2 - 01\",\"PON 10 - 01\"]",
     "La NAP \"PON 1 - 01\" de Centro tiene su propio id, distinto de la de Norte",
@@ -15,6 +15,8 @@
     "El buscador conserva el foco mientras se escribe, con el filtro de NAP activo",
     "Selector de NAP deshabilitado mientras la fuente no está disponible",
     "Error de fuente NAP visible en lenguaje sencillo, con reintento",
+    "Enlace directo con zona+NAP conserva ambos filtros tras la carga en frío (no se pierde el NAP por la carrera de carga)",
+    "La URL conserva el parámetro nap tras la carga en frío",
     "Sin desborde horizontal de página",
     "Sin desborde horizontal de página",
     "Sin excepciones de navegador",
