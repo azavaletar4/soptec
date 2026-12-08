@@ -223,11 +223,20 @@ oltRoutes.get('/:id/summary', requireRole(...STAFF_READ), async (c) => {
   const device = await getDeviceOrNull(c.req.param('id'));
   if (!device) return c.json({ error: 'OLT no encontrada' }, 404);
 
-  const { data: cache } = await supabaseAdmin
+  const { data: cache, error: cacheError } = await supabaseAdmin
     .from('olt_sync_cache')
     .select('unconfigured, online, offline, disabled, low_signal, scan_complete, checked_at')
     .eq('olt_device_id', device.id)
     .maybeSingle();
+
+  // Una falla real de Supabase (ej. proyecto restringido por cuota) no debe
+  // disfrazarse de "OLT recien dada de alta": sin esta distincion, el panel
+  // mostraria 0/0/0 con scanComplete:false como si nunca hubiera corrido un
+  // sync, en vez de avisar que la lectura fallo (hallazgo Codex #3).
+  if (cacheError) {
+    console.error(`[olt/summary] fallo al leer olt_sync_cache de ${device.id}:`, cacheError);
+    return c.json({ error: 'No se pudo consultar el resumen guardado de la OLT' }, 502);
+  }
 
   if (cache) {
     return c.json({
@@ -243,10 +252,14 @@ oltRoutes.get('/:id/summary', requireRole(...STAFF_READ), async (c) => {
 
   // Todavia no corrio ningun sync para esta OLT (recien dada de alta) —
   // mientras tanto, contar lo que ya haya en olt_onts en vez de puros ceros.
-  const { data: onts } = await supabaseAdmin
+  const { data: onts, error: ontsError } = await supabaseAdmin
     .from('olt_onts')
     .select('id, olt_device_id, serial, frame, slot, port, ont_id, status, admin_state, rx_power, tx_power, last_synced_at').is('retired_at', null)
     .eq('olt_device_id', device.id);
+  if (ontsError) {
+    console.error(`[olt/summary] fallo al leer olt_onts (fallback sin cache) de ${device.id}:`, ontsError);
+    return c.json({ error: 'No se pudo consultar el resumen guardado de la OLT' }, 502);
+  }
   const rows = (onts ?? []).map(row => ontTelemetry.project(row));
   return c.json({
     unconfigured: 0,
