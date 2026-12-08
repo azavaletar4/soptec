@@ -1,0 +1,9 @@
+﻿{
+    "commit":  "9060081e2d8588ab9ebcd274805b63c95ffa09a9",
+    "expectedCode":  "9060081e2d8588ab9ebcd274805b63c95ffa09a9",
+    "oltSourceSha256":  "ca68923426c8d7afdd92c682eebd52dd22597aff1b591dd5e1b652e427c50d91",
+    "supabaseQuota":  "No verificada; ninguna consulta a Supabase en esta tarea",
+    "tree":  "e41d8d591096acd1efc14cd6a636c05d78881eee",
+    "checkedAtUtc":  "2026-12-08T15:15:32.2154814Z",
+    "url":  "https://panel.rayconetworks.com/release-manifest.json"
+}
