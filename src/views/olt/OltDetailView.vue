@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { filterOltOnts, healthMetrics, ponCatalogIssueBreakdown } from '@/lib/oltDetailPresentation';
+import { filterOltOnts, healthMetrics, ponCatalogIssueBreakdown, type OntRowWithNap } from '@/lib/oltDetailPresentation';
+import { buildContractNapIndex, resolveContractNap, compareNapName, type ContractNapInfo } from '@/lib/napOccupancy';
 import { filterStalePendingOnus } from '@/lib/provisioningUi';
 import { computePonOccupancy } from '@/lib/oltCapacity';
 import { buildOfficialPonZoneCatalog, comparePonZone, type PonZoneMatch } from '@/lib/ponZoneMapping';
@@ -14,6 +15,8 @@ import AppLayout from '@/components/layout/AppLayout.vue';
 import { useOltStore, type OltOnt, type OltHealth, type UnconfiguredOnt, type DisabledOnt, type NewOntDetected } from '@/stores/olt';
 import { useTr069Store } from '@/stores/tr069';
 import { useCatalogsStore } from '@/stores/catalogs';
+import { useInfraElementosStore } from '@/stores/infraElementos';
+import { useFoFibraStore } from '@/stores/foFibra';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/lib/errors';
 import OntDetailModal from './OntDetailModal.vue';
@@ -28,6 +31,8 @@ const router = useRouter();
 const oltStore = useOltStore();
 const tr069Store = useTr069Store();
 const catalogsStore = useCatalogsStore();
+const infraStore = useInfraElementosStore();
+const fibra = useFoFibraStore();
 const auth = useAuthStore();
 // Registrar una ONT en la OLT es aprovisionamiento de red — solo
 // administracion (mismo criterio que ONT_PROVISION en el backend, olt.ts).
@@ -111,15 +116,59 @@ const ontsTableEl = ref<HTMLElement | null>(null);
 /** Usado por las tarjetas del resumen: filtra la tabla de ONTs (pestaña "Todas") y hace scroll hasta ella. */
 const physicalFilter = ref('');
 const zoneFilter = ref('');
+const napFilter = ref('');
 const page = ref(1);
 const pageSize = 25;
 const deviceOnts = computed(() => oltStore.onts.filter(o => o.olt_device_id === deviceId.value));
-const filteredOnts = computed(() => filterOltOnts(deviceOnts.value, { search: ontSearch.value, status: statusFilter.value, pon: physicalFilter.value, zone: zoneFilter.value }));
+// Fuente NAP (filtro "Caja NAP"/"Sin NAP asignada"): mismo criterio que
+// ClientServiceDetailView.vue (findContractNapId) — contrato "ocupado" en
+// fo_nap_puertos. `null` mientras infraStore/fibra no cargaron o fallaron;
+// nunca se confunde con "ninguna NAP asignada" (ver napOccupancy.ts).
+const napSourceLoading = ref(true);
+const napSourceError = ref<string | null>(null);
+const napByContract = computed<ReadonlyMap<string, ContractNapInfo> | null>(() => {
+    if (napSourceLoading.value || napSourceError.value)
+        return null;
+    return buildContractNapIndex(fibra.napPuertosPorElemento, infraStore.elementos);
+});
+async function loadNapSource() {
+    napSourceLoading.value = true;
+    napSourceError.value = null;
+    try {
+        await Promise.all([infraStore.fetchElementos(), fibra.fetchTodosNapPuertos()]);
+    }
+    catch (e) {
+        napSourceError.value = getErrorMessage(e, 'No se pudo cargar la información de cajas NAP');
+    }
+    finally {
+        napSourceLoading.value = false;
+    }
+}
+const napOptionsAll = computed(() => infraStore.elementos.filter(e => e.tipo === 'caja_nap'));
+/** Cascada zona→NAP (mismo patrón que ClientServiceDetailView.vue); fuera de una zona comercial puntual, se ofrecen todas. */
+const napOptions = computed(() => {
+    const scoped = zoneFilter.value && zoneFilter.value !== 'unassigned'
+        ? napOptionsAll.value.filter(e => e.zone_id === zoneFilter.value)
+        : napOptionsAll.value;
+    return [...scoped].sort((a, b) => compareNapName(a.name, b.name));
+});
+// Al cambiar a una zona comercial puntual, una caja NAP elegida de otra zona queda incompatible — se limpia (nunca se reasigna sola).
+watch(zoneFilter, zf => {
+    if (!napFilter.value || napFilter.value === 'none')
+        return;
+    if (zf && zf !== 'unassigned') {
+        const nap = napOptionsAll.value.find(n => n.id === napFilter.value);
+        if (!nap || nap.zone_id !== zf)
+            napFilter.value = '';
+    }
+});
+const ontsWithNap = computed<OntRowWithNap[]>(() => deviceOnts.value.map(o => ({ ...o, nap: resolveContractNap(o.contract_id, napByContract.value) })));
+const filteredOnts = computed(() => filterOltOnts(ontsWithNap.value, { search: ontSearch.value, status: statusFilter.value, pon: physicalFilter.value, zone: zoneFilter.value, nap: napFilter.value }));
 const pageCount = computed(() => Math.max(1, Math.ceil(filteredOnts.value.length / pageSize)));
 const pagedOnts = computed(() => filteredOnts.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-const hasFilters = computed(() => !!ontSearch.value || statusFilter.value !== 'all' || !!physicalFilter.value || !!zoneFilter.value);
-function clearFilters() { ontSearch.value = ''; statusFilter.value = 'all'; physicalFilter.value = ''; zoneFilter.value = ''; }
-watch([ontSearch, statusFilter, physicalFilter, zoneFilter], () => { page.value = 1; }, { flush: 'sync' });
+const hasFilters = computed(() => !!ontSearch.value || statusFilter.value !== 'all' || !!physicalFilter.value || !!zoneFilter.value || !!napFilter.value);
+function clearFilters() { ontSearch.value = ''; statusFilter.value = 'all'; physicalFilter.value = ''; zoneFilter.value = ''; napFilter.value = ''; }
+watch([ontSearch, statusFilter, physicalFilter, zoneFilter, napFilter], () => { page.value = 1; }, { flush: 'sync' });
 watch(pageCount, n => { page.value = Math.min(page.value, n); });
 type Section = 'onts' | 'pon' | 'telemetry' | 'alerts' | 'tools';
 const sections: {
@@ -705,15 +754,16 @@ watch(() => route.query, q => {
     statusFilter.value = ['online', 'offline', 'lowSignal', 'unknown'].includes(String(q.filter)) ? q.filter as OntStatusFilter : 'all';
     physicalFilter.value = typeof q.pon === 'string' ? q.pon : '';
     zoneFilter.value = typeof q.zone === 'string' ? q.zone : '';
+    napFilter.value = typeof q.nap === 'string' ? q.nap : '';
     activeOntTab.value = ['all', 'uncfg', 'reconnect', 'disabled', 'retired'].includes(String(q.list)) ? q.list as OntTab : 'all';
     page.value = Math.max(1, Math.floor(Number(q.page) || 1));
     detailOntId.value = typeof q.ont === 'string' ? q.ont : null;
     restoringRoute = false;
 }, { immediate: true });
-watch([section, ontSearch, statusFilter, physicalFilter, zoneFilter, activeOntTab, page], () => {
+watch([section, ontSearch, statusFilter, physicalFilter, zoneFilter, napFilter, activeOntTab, page], () => {
     if (restoringRoute)
         return;
-    const query = { ...route.query, section: section.value, q: ontSearch.value || undefined, filter: statusFilter.value === 'all' ? undefined : statusFilter.value, pon: physicalFilter.value || undefined, zone: zoneFilter.value || undefined, list: activeOntTab.value === 'all' ? undefined : activeOntTab.value, page: page.value > 1 ? String(page.value) : undefined };
+    const query = { ...route.query, section: section.value, q: ontSearch.value || undefined, filter: statusFilter.value === 'all' ? undefined : statusFilter.value, pon: physicalFilter.value || undefined, zone: zoneFilter.value || undefined, nap: napFilter.value || undefined, list: activeOntTab.value === 'all' ? undefined : activeOntTab.value, page: page.value > 1 ? String(page.value) : undefined };
     const expected = router.resolve({ query }).fullPath;
     if (expected !== route.fullPath)
         void router.replace({ query });
@@ -792,6 +842,7 @@ onMounted(async () => {
         loadNewOnts(),
         loadDisabled(),
         loadDisconnectDetectionTimes(),
+        loadNapSource(),
     ]);
     // Tiempo real: cuando el sync en background (o una accion manual desde
     // otra pestana) cambia una ONT, se refleja sola en la tabla; cuando
@@ -1105,6 +1156,13 @@ async function handleSaveAcsProfile() {
 <option value="unassigned">Sin zona vinculada</option>
 </select>
 </label>
+<label>Caja NAP<select v-model="napFilter" :disabled="napSourceLoading || !!napSourceError">
+<option value="">Todas las NAP</option>
+<option value="none">Sin NAP asignada</option>
+<option v-for="n in napOptions" :key="n.id" :value="n.id">{{ n.name }}</option>
+</select>
+<small v-if="napSourceError">{{ napSourceError }} <button type="button" @click="loadNapSource">Reintentar</button></small>
+</label>
 </div>
             <div class="olt-results">
 <span>{{ ontsLoading ? 'Cargando registros…' : ontsError ? 'Listado no disponible' : filteredOnts.length + ' resultados de ' + deviceOnts.length + ' ONTs cargadas' }}</span>
@@ -1113,6 +1171,7 @@ async function handleSaveAcsProfile() {
 <span v-if="statusFilter !== 'all'">{{ STATUS_FILTER_LABEL[statusFilter] }}</span>
 <button v-if="physicalFilter" @click="physicalFilter = ''">Slot/puerto {{ physicalFilter }} ×</button>
 <button v-if="zoneFilter" @click="zoneFilter = ''">{{ zoneFilter === 'unassigned' ? 'Sin zona' : catalogsStore.zones.find(z => z.id === zoneFilter)?.name }} ×</button>
+<button v-if="napFilter" @click="napFilter = ''">{{ napFilter === 'none' ? 'Sin NAP asignada' : napOptionsAll.find(n => n.id === napFilter)?.name }} ×</button>
 <button v-if="hasFilters" @click="clearFilters">Limpiar</button>
 </div>
 </div>
@@ -1141,11 +1200,11 @@ async function handleSaveAcsProfile() {
 </td>
 <td data-label="Cliente / zona">
 <strong>{{ ont.clients ? ont.clients.first_name + ' ' + ont.clients.last_name : ont.description || 'Sin cliente vinculado' }}</strong>
-<span>{{ ont.zones?.name || 'Sin zona vinculada' }}<span v-if="!ont.clients"> · Descripción de OLT, sin vínculo verificado</span>
+<span>{{ ont.zones?.name || 'Sin zona vinculada' }}<span v-if="!ont.clients"> · Descripción de OLT, sin vínculo verificado</span> · <span class="olt-nap">{{ ont.nap.status === 'resolved' ? ont.nap.nap.name : ont.nap.status === 'none' ? 'Sin NAP asignada' : 'NAP no disponible' }}</span>
 </span>
 </td>
 <td data-label="Estado">
-<span class="badge" :class="STATUS_CLASS[ont.status]">{{ STATUS_LABEL[ont.status] ?? ont.status }}</span>
+<span class="badge" :class="STATUS_CLASS[ont.status]">{{ STATUS_LABEL[ont.status] ?? ont.status }}<template v-if="ont.last_synced_at"> · {{ relativeTime(ont.last_synced_at) }}</template></span>
 <small v-if="ont.admin_state === 'disable'">Administrativamente deshabilitada</small>
 </td>
 <td data-label="Señal ONU">

@@ -1,5 +1,6 @@
 import type { OltOnt, OltHealth } from '../stores/olt';
 import type { OntZoneDiscrepancy } from './ontZoneDiscrepancy';
+import type { OntNapResolution } from './napOccupancy';
 
 // Describe the existing classifications; never reclassify or reconcile totals.
 export function ponCatalogIssueBreakdown(rows: readonly Pick<OntZoneDiscrepancy, 'caseStatus' | 'ambiguousCandidates'>[]) {
@@ -13,12 +14,19 @@ export function ponCatalogIssueBreakdown(rows: readonly Pick<OntZoneDiscrepancy,
   }).filter(group => group.count > 0);
 }
 
-export type OntListFilter = { search: string; status: string; pon: string; zone: string };
-export function filterOltOnts(rows: readonly OltOnt[], filter: OntListFilter): OltOnt[] {
+// `nap`: '' = todas las NAP, 'none' = sin NAP asignada (cualquier zona), o
+// el id (infra_elementos.id) de una caja NAP puntual. Igual que `zone`, el
+// valor de un filtro de texto plano — la resolución por ONT ya viene hecha
+// en `OntRowWithNap.nap` (una sola vez por carga, ver napOccupancy.ts).
+export type OntListFilter = { search: string; status: string; pon: string; zone: string; nap: string };
+export type OntRowWithNap = OltOnt & { nap: OntNapResolution };
+
+export function filterOltOnts<T extends OntRowWithNap>(rows: readonly T[], filter: OntListFilter): T[] {
   const q = filter.search.trim().toLocaleLowerCase();
   return rows.filter(o => {
     if (filter.pon && `${o.slot}/${o.port}` !== filter.pon) return false;
     if (filter.zone === 'unassigned' ? !!o.zones : filter.zone && o.zones?.id !== filter.zone) return false;
+    if (filter.nap === 'none' ? o.nap.status !== 'none' : filter.nap && (o.nap.status !== 'resolved' || o.nap.nap.infraElementoId !== filter.nap)) return false;
     if (filter.status === 'lowSignal' ? !(o.rx_power != null && o.rx_power < -27) : filter.status !== 'all' && o.status !== filter.status) return false;
     return !q || `${o.serial} ${o.clients?.first_name ?? ''} ${o.clients?.last_name ?? ''} ${o.description ?? ''} ${o.frame}/${o.slot}/${o.port}:${o.ont_id}`.toLocaleLowerCase().includes(q);
   });

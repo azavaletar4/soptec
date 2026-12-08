@@ -9,7 +9,8 @@ import { useAsyncAction } from '@/composables/useAsyncAction';
 import { useConfirm } from '@/composables/useConfirm';
 import { useToast } from '@/composables/useToast';
 import { getErrorMessage } from '@/lib/errors';
-import { classifyNapServices, occupiesCommercialCapacity, COMMERCIAL_STATUS_LABEL, COMMERCIAL_STATUS_CLASS } from '@/lib/napOccupancy';
+import { classifyNapServices, occupiesCommercialCapacity, buildContractNapIndex, COMMERCIAL_STATUS_LABEL, COMMERCIAL_STATUS_CLASS } from '@/lib/napOccupancy';
+import { findServicesWithZoneWithoutNap } from '@/lib/napPendingAssignment';
 import { NAP_CLIENT_LIMIT, ZONE_CLIENT_LIMIT, ZONE_NAP_LIMIT, type Zone } from '@/types/domain';
 
 const catalogs = useCatalogsStore();
@@ -92,6 +93,18 @@ const zonesWithCount = computed(() => {
 });
 
 const zonesAtLimit = computed(() => zonesWithCount.value.filter((z) => z.count >= ZONE_CLIENT_LIMIT));
+
+// "Con zona, sin NAP" — reutiliza EXACTAMENTE la misma carga de arriba
+// (contratos/infra/fibra, un solo useAsyncAction) y el mismo índice
+// contrato→NAP que el filtro de OLT (napOccupancy.ts) — ninguna consulta ni
+// tabla nueva. Trabaja sobre service_contracts, por eso cubre altas sin ONT
+// todavía, que la tabla de la OLT por sí sola no vería.
+const napByContract = computed(() => (loading.value || loadError.value ? null : buildContractNapIndex(fibra.napPuertosPorElemento, infraStore.elementos)));
+const pendingNap = computed(() => findServicesWithZoneWithoutNap(contractsStore.contracts, napByContract.value));
+const pendingVigenciaFilter = ref<'all' | 'vigente' | 'retirado'>('all');
+const pendingNapFiltered = computed(() => pendingNap.value.services.filter((s) =>
+  pendingVigenciaFilter.value === 'all' || (pendingVigenciaFilter.value === 'vigente' ? s.vigente : !s.vigente),
+));
 
 const napsAtLimit = computed(() =>
   zonesWithCount.value.flatMap((z) => z.naps.filter((n) => n.used >= n.capacity).map((n) => ({ zone: z.zone.name, nap: n.name }))),
@@ -199,6 +212,75 @@ async function handleDelete(zone: Zone) {
     </p>
 
     <p v-if="loadError" class="mb-4 text-sm text-red-600">{{ loadError }}</p>
+
+    <div class="table-shell mb-6 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h2 class="text-sm font-semibold text-slate-800">
+          Con zona, sin NAP
+          <span v-if="pendingNap.dataAvailable" class="badge ml-1" :class="pendingNap.services.length ? 'bg-amber-500/15 text-amber-700' : 'bg-green-500/15 text-green-600'">{{ pendingNap.services.length }}</span>
+        </h2>
+        <div v-if="pendingNap.dataAvailable && pendingNap.services.length" class="flex gap-1 text-xs">
+          <button
+            v-for="opt in [{ v: 'all', l: 'Todos' }, { v: 'vigente', l: 'Vigentes' }, { v: 'retirado', l: 'Retirados/cancelados' }]"
+            :key="opt.v"
+            class="px-2 py-1 rounded"
+            :class="pendingVigenciaFilter === opt.v ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'"
+            @click="pendingVigenciaFilter = opt.v as typeof pendingVigenciaFilter"
+          >{{ opt.l }}</button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">
+        Servicios con zona comercial confirmada y sin ninguna caja NAP ocupada para su contrato — incluye altas sin
+        ONT instalada todavía, que el listado de ONTs de la OLT no cubre por sí solo. Complete la NAP desde
+        "Ubicación del servicio" en la ficha de cada cliente.
+      </p>
+      <p v-if="!pendingNap.dataAvailable" class="text-sm text-amber-700">
+        No se pudo cargar la información de NAP para este listado — no se muestra "0 pendientes" porque no es un
+        resultado confiable. <button class="underline" @click="load">Reintentar</button>
+      </p>
+      <template v-else>
+        <p v-if="!pendingNap.services.length" class="text-xs text-slate-400">
+          No hay servicios con zona confirmada y sin NAP en este momento.
+        </p>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[640px]">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+              <tr>
+                <th class="text-left px-3 py-2">Titular</th>
+                <th class="text-left px-3 py-2">Servicio</th>
+                <th class="text-left px-3 py-2">Dirección</th>
+                <th class="text-left px-3 py-2">Zona</th>
+                <th class="text-left px-3 py-2">Estado</th>
+                <th class="text-right px-3 py-2">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in pendingNapFiltered" :key="s.contractId" class="border-t border-slate-100">
+                <td class="px-3 py-2">
+                  <router-link :to="`/clientes/${s.clientId}`" class="text-sky-700 hover:underline">{{ s.clientName }}</router-link>
+                </td>
+                <td class="px-3 py-2 text-slate-600">{{ s.contractNumber ?? s.clientCode ?? 'Sin código' }}</td>
+                <td class="px-3 py-2 text-slate-600">{{ s.installationAddress ?? 'Pendiente de vincular' }}</td>
+                <td class="px-3 py-2 text-slate-600">{{ s.zone.name }}</td>
+                <td class="px-3 py-2">
+                  <span class="badge" :class="COMMERCIAL_STATUS_CLASS[s.status]">{{ COMMERCIAL_STATUS_LABEL[s.status] }}</span>
+                </td>
+                <td class="px-3 py-2 text-right">
+                  <router-link :to="`/clientes/${s.clientId}/servicios/${s.contractId}`" class="text-xs text-sky-700 hover:underline">
+                    Ubicación del servicio
+                  </router-link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="pendingNap.inconsistentCount" class="mt-2 text-xs text-slate-500">
+          {{ pendingNap.inconsistentCount }} servicio(s) con zona y sin NAP pero con datos no disponibles o relación
+          inconsistente (sin cliente verificable) — no se muestran en la tabla porque no hay titular confirmado para
+          mostrar.
+        </p>
+      </template>
+    </div>
 
     <div class="table-shell mb-6">
       <table class="w-full text-sm min-w-[560px]">

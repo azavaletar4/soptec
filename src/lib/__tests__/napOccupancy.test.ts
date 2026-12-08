@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOcupadosReales, serviciosOcupados, classifyNapServices, occupiesCommercialCapacity } from '../napOccupancy';
+import { countOcupadosReales, serviciosOcupados, classifyNapServices, occupiesCommercialCapacity, buildContractNapIndex, resolveContractNap, compareNapName } from '../napOccupancy';
 
 test('NAP occupancy: counts only ocupado ports that still have a client_id', () => {
   const puertos = [
@@ -94,4 +94,60 @@ test('Fase 157 — serviciosOcupados: puertos fantasma (sin client_id) e inactiv
   const result = serviciosOcupados(puertos);
   assert.equal(result.length, 1);
   assert.equal(result[0].contract_id, 'ctr2');
+});
+
+test('buildContractNapIndex: cliente con dos servicios en NAP distintas resuelve cada contrato a su propia caja', () => {
+  const elementos = [
+    { id: 'nap-a', name: 'PON 1 - 01', zone_id: 'north', tipo: 'caja_nap' },
+    { id: 'nap-b', name: 'PON 2 - 01', zone_id: 'north', tipo: 'caja_nap' },
+  ];
+  const napPuertosPorElemento = {
+    'nap-a': [{ estado: 'ocupado' as const, contract_id: 'ctr1', infra_elemento_id: 'nap-a' }],
+    'nap-b': [{ estado: 'ocupado' as const, contract_id: 'ctr2', infra_elemento_id: 'nap-b' }],
+  };
+  const index = buildContractNapIndex(napPuertosPorElemento, elementos);
+  assert.equal(index.get('ctr1')?.infraElementoId, 'nap-a');
+  assert.equal(index.get('ctr2')?.infraElementoId, 'nap-b');
+});
+
+test('buildContractNapIndex: misma caja NAP (nombre) en zonas distintas no se confunde — se indexa por id, no por nombre', () => {
+  const elementos = [
+    { id: 'nap-north-01', name: 'PON 1 - 01', zone_id: 'north', tipo: 'caja_nap' },
+    { id: 'nap-south-01', name: 'PON 1 - 01', zone_id: 'south', tipo: 'caja_nap' },
+  ];
+  const napPuertosPorElemento = {
+    'nap-north-01': [{ estado: 'ocupado' as const, contract_id: 'ctr-north', infra_elemento_id: 'nap-north-01' }],
+    'nap-south-01': [{ estado: 'ocupado' as const, contract_id: 'ctr-south', infra_elemento_id: 'nap-south-01' }],
+  };
+  const index = buildContractNapIndex(napPuertosPorElemento, elementos);
+  assert.equal(index.get('ctr-north')?.infraElementoId, 'nap-north-01');
+  assert.equal(index.get('ctr-south')?.infraElementoId, 'nap-south-01');
+  assert.equal(index.get('ctr-north')?.zoneId, 'north');
+  assert.equal(index.get('ctr-south')?.zoneId, 'south');
+});
+
+test('buildContractNapIndex: ignora puertos libres/reservados y residuos sin contract_id', () => {
+  const elementos = [{ id: 'nap-a', name: 'PON 1 - 01', zone_id: 'north', tipo: 'caja_nap' }];
+  const napPuertosPorElemento = {
+    'nap-a': [
+      { estado: 'libre' as const, contract_id: null, infra_elemento_id: 'nap-a' },
+      { estado: 'reservado' as const, contract_id: 'ctr-reservado', infra_elemento_id: 'nap-a' },
+      { estado: 'ocupado' as const, contract_id: null, infra_elemento_id: 'nap-a' },
+    ],
+  };
+  const index = buildContractNapIndex(napPuertosPorElemento, elementos);
+  assert.equal(index.size, 0);
+});
+
+test('resolveContractNap: distingue resuelto / sin NAP / fuente no disponible (consulta fallida nunca es "sin NAP")', () => {
+  const index = new Map([['ctr1', { infraElementoId: 'nap-a', name: 'PON 1 - 01', zoneId: 'north' }]]);
+  assert.deepEqual(resolveContractNap('ctr1', index), { status: 'resolved', nap: { infraElementoId: 'nap-a', name: 'PON 1 - 01', zoneId: 'north' } });
+  assert.deepEqual(resolveContractNap('ctr-sin-nap', index), { status: 'none' });
+  assert.deepEqual(resolveContractNap(null, index), { status: 'none' });
+  assert.deepEqual(resolveContractNap('ctr1', null), { status: 'unavailable' });
+});
+
+test('compareNapName: orden natural "PON 1, PON 2... PON 10", nunca alfabetico puro', () => {
+  const names = ['PON 10 - 01', 'PON 2 - 01', 'PON 1 - 01'];
+  assert.deepEqual([...names].sort(compareNapName), ['PON 1 - 01', 'PON 2 - 01', 'PON 10 - 01']);
 });
