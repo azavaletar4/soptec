@@ -1,6 +1,6 @@
 {
-  "commit": "edbdd3d1a4a34c59ed04f25801ff548cd001b1f0",
-  "tree": "a9d3816fc40bc02ceefc3c62fe679549439f8c01",
+  "commit": "66bc0a0ca0a2e75e2c7aa46181ef843a1bc427ed",
+  "tree": "7004d926ab8b4449deabf56da0ed9dfe8c1b026a",
   "consolidatedBase": "ead801ace41b08511ddcd5fd202a1a960720625f",
   "files": {
     "deploy/Dockerfile.frontend": "8d6972295a37dc122d362180d76dd2f855d471c19fe78db509933de4d2cbf961",
@@ -377,7 +377,7 @@
     "src/views/mikrotik/MikrotikDevicesView.vue": "9159308337493ced1f6004dbce8b73b256d9856dd9474e82bb8d6a7be45489f6",
     "src/views/olt/AuthorizeOnuModal.vue": "30d070a266b300e4cdddc4fa7909046835d545a7f06532d07c5407dd9138ec35",
     "src/views/olt/DisabledOntsTab.vue": "386bbde8ea352ea072ad40066610d652482560b68177f4457f33581c18ff3ad8",
-    "src/views/olt/OltDetailView.vue": "9fe098589b171b4cc657f84c974ef015f4ea8170f32c92600d5b2c562aa68da4",
+    "src/views/olt/OltDetailView.vue": "193079d7a0879e66f762b77e6466db20643733388e1d9faa00ce858ff36bed3d",
     "src/views/olt/OltDevicesView.vue": "65c8d0eb208d2854802ce0e4925ff672dcfc672c934e5c641b37262f0fdb5173",
     "src/views/olt/OntDetailIcon.vue": "b4052f7cc4b24f7da615533cdcc82229081cfc29af54606ff735a37a8c9e1c81",
     "src/views/olt/OntDetailModal.vue": "9311ea19a6927b33ecd7e48b40c0840f7f2c49e5810c214085d60dd72badf8f2",
@@ -399,7 +399,7 @@
     "src/views/soporte/TicketDetailView.vue": "62a99a536937b5a07f51818ca4c4282078753e32a085bb0d726a45479911ca10",
     "src/views/tr069/Tr069View.vue": "ee48a323c21b6bec31c1c5f158400c5c38fbd1357ad180fefef7ddc306e94eb4",
     "src/views/usuarios/UsuariosView.vue": "c8b7c28ff3d67653d12c99051bcad85a22273d2f0d23550808f01be0b47db2b5",
-    "src/views/zonas/ZonasView.vue": "1b477338c1d29b230ccd0d7c592a1ee775d677504cc05cad678fc4e0b900592b",
+    "src/views/zonas/ZonasView.vue": "4fba80e29a8c43d6528d26411500d1557cdf403d758f84899407c39b15674a28",
     "src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
     "vite.config.ts": "a3c265b67054987c04cb250a9fed1e945b5a29ba7fdaf15d49bdc09e4a9bea9c"
   }

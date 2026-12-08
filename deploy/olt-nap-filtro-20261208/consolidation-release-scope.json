@@ -1,11 +1,12 @@
 {
   "version": 1,
-  "sourceCommit": "02d1817361fd387ece9f23bfe91dbafedcea3f3e",
+  "sourceCommit": "66bc0a0ca0a2e75e2c7aa46181ef843a1bc427ed",
   "backendSources": [],
   "frontendSources": [
     "src/views/olt/OltDetailView.vue"
   ],
   "frontendAssets": [
-    "assets/OltDetailView.js"
+    "assets/OltDetailView.js",
+    "assets/OltDetailView.css"
   ]
 }

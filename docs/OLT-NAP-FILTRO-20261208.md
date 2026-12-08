@@ -3,10 +3,13 @@
 Rama `feat/olt-nap-filtro-20261208`, worktree `.worktrees/nap-filtro-20261208`,
 construida sobre `fix/buscadores-foco-20261208`@`1a9eb80` (corrección de
 buscadores ya desplegada en producción, candidato `7d02aec`) — la preserva
-intacta. **Sin push, sin despliegue, sin migraciones aplicadas, sin
-escrituras en producción ni operaciones sobre OLT/MikroTik** (alcance
-autorizado para esta tarea: implementación, pruebas, documentación y
-commits locales).
+intacta.
+
+**DESPLEGADO Y VERIFICADO EN PRODUCCIÓN (08/12/2026 ~19:59 UTC, autorizado
+expresamente).** Candidato final: **`66bc0a0ca0a2e75e2c7aa46181ef843a1bc427ed`**.
+Ver sección "Despliegue real" al final de este documento para el detalle
+completo (cadena de 3 despliegues, 2 hallazgos reales corregidos en el
+camino, verificación funcional con sesión real, respaldo y rollback).
 
 ## Causa de la limitación actual
 
@@ -236,42 +239,143 @@ Sin asignación automática por nombre/dirección/puerto, sin asignación
 masiva, sin convertir NAP en campo obligatorio en ningún otro flujo — tal
 como lo pedía la tarea.
 
-## Alcance de despliegue (preparado, no verificado contra producción)
+## Despliegue real (08/12/2026, autorizado expresamente)
 
-Nada desplegado todavía. Candidato preparado para aprobación: commit
-**`f31f28235d2f7b5bf911db4c67568a2bcc1067a4`**, frontend-only (`git diff
---stat 1a9eb80..HEAD -- src server` confirma cero archivos de
-`server/` tocados). Alcance declarado en
-`deploy/olt-nap-filtro-20261208/consolidation-release-scope.json`:
-`backendSources: []`, `frontendSources` con los 5 archivos de producto real
-listados arriba.
+**Estado previo verificado antes de tocar nada:** `git fetch origin` +
+`git ls-remote` confirmaron `fix/buscadores-foco-20261208` remoto en
+`1a9eb80` (idéntico a la base local, sin avances perdidos) y `main` remoto
+sin cambios (`b3c4b2ff`). En la VM: frontend corriendo
+`smartrayco-frontend-consolidado:7d02aec494fb` (búsqueda sin pérdida de
+foco) y backend `smartrayco-backend-wifitrial:8ff2ceb507e7` (corrección
+OLT), exactamente lo documentado — nada que preservar que no estuviera ya
+contemplado. El checkout git de `/opt/smartrayco` estaba desactualizado
+respecto a `main` (normal: ese checkout no participa en el build de las
+imágenes Docker, que se arma por `git archive` local + `scp`, nunca por
+`git pull` en la VM) y tenía un cambio local sin commitear en
+`deploy/Caddyfile` (una propuesta de otro trabajo, marcada
+"PROPOSED ONLY"/"PROPOSAL ONLY" en el propio diff, agregando hosts para
+`rayco-tv`) — **no relacionado con esta tarea, no tocado, no descartado**;
+el mecanismo de build de este script nunca lee ni escribe ese archivo.
 
-`frontendAssets` queda **a propósito sin completar** (marcado
-`_PENDIENTE_` en el JSON) — no se adivina aquí. Motivo concreto: `napOccupancy.ts`
-es un chunk **compartido** por 8 vistas/componentes además de
-`OltDetailView.vue`/`ZonasView.vue` (`ClientServiceDetailView.vue`,
-`ClientDetailView.vue`, `CampoTrabajoDetailView.vue`,
-`InstalacionDetailView.vue`, `ClientesMapView.vue`, `AuthorizeOnuModal.vue`)
-— modificar su contenido puede renombrar por cascada de hash el chunk
-compilado de cualquiera de esos consumidores aunque su código fuente no
-cambie en absoluto (mismo fenómeno ya documentado para `fabc136`/
-`__vite__mapDeps` en `CLAUDE.md`). Adivinar esos nombres desde un build
-local de este worktree sería repetir el error ya corregido en la
-"graduación del graph-transition-digest" (comparar contra el manifiesto
-crudo en vez del normalizado, o contra un commit base distinto al
-realmente desplegado) — el procedimiento correcto, ya establecido, es
-dejar que `build` del script real los reporte vía
-`HISTORICAL_ASSETS_CHANGED`/`FRONTEND_SOURCE_SCOPE_MISMATCH` contra la
-imagen EN VIVO en ese momento, y completarlos recién ahí.
+**Tres despliegues en cadena, cada uno con `prepare`→`build`→`deploy`→`verify`
+reales (sin omitir controles) y origen de `frontendAssets` obtenido del
+propio `build` contra la imagen EN VIVO en cada momento — nunca adivinado:**
 
-**Rollback:** el mismo mecanismo ya usado en toda esta familia de cambios
-— `prepare` del script respalda ambas imágenes (`backend`/`frontend`)
-antes de tocar nada; si `verify` falla o se detecta una regresión, se
-restauran esas imágenes respaldadas (nunca "revertir el archivo local").
-Como es frontend-only, el backend ni siquiera se reinicia.
+1. **`edbdd3d1a4a34c59ed04f25801ff548cd001b1f0`** (candidato original, filtro
+   NAP completo + listado de Zonas). `frontendSources` tuvo que ampliarse
+   con los 3 archivos de prueba (`napOccupancy.test.ts`,
+   `napPendingAssignment.test.ts`, `oltDetailPresentation.test.ts`) porque
+   el contrato exige declarar *cualquier* archivo bajo `src/` que cambie,
+   no solo los que Vite empaqueta. `build` real reportó
+   `frontendAssets` exactos: `OltDetailView.css`, `OltDetailView.js`,
+   `ZonasView.js`, `index.js` y `napOccupancy.js` (cascada de hash
+   esperada: `napOccupancy.ts` es un chunk compartido por 8
+   vistas/componentes más — `ClientServiceDetailView.vue`,
+   `ClientDetailView.vue`, `CampoTrabajoDetailView.vue`,
+   `InstalacionDetailView.vue`, `ClientesMapView.vue`,
+   `AuthorizeOnuModal.vue` — pero solo esos 5 archivos cambiaron
+   realmente, confirmado por `build`). Desplegado y verificado:
+   `artifactsVerified:148`, `servicesChanged:["frontend"]`,
+   `unauthenticatedStatus:401`, `ssidTasksSent:0`. Respaldo:
+   `/opt/smartrayco-staging/frontend-consolidado-tr069-edbdd3d-4576dd85fd/{backend,frontend}-before.image.tar`
+   (restaura al estado previo a esta tarea: frontend `7d02aec`, backend
+   `8ff2ceb`).
 
-**Pendiente antes de poder desplegar:** autorización expresa del
-propietario en el mismo turno (igual que toda esta familia de cambios) +
-ejecutar `prepare`→`build` reales contra la VM para completar
-`frontendAssets` con los nombres verdaderos y confirmar que ningún otro
-archivo fuera de alcance cambió.
+2. **Hallazgo real #1, corregido en el camino — `02d1817361fd387ece9f23bfe91dbafedcea3f3e`:**
+   verificando en producción, el enlace "Ubicación del servicio" de Zonas
+   abría el contrato correcto pero en la pestaña "Resumen", no en
+   "Ubicación" (la pestaña ya soporta `?tab=ubicacion`, solo faltaba
+   pasarlo desde el enlace de Zonas). Un clic de más, ningún dato
+   incorrecto. Corregido en `src/views/zonas/ZonasView.vue` (una línea),
+   17/17 PASS en el laboratorio de Zonas con el `href` verificado
+   incluyendo `?tab=ubicacion`. Alcance de este segundo despliegue:
+   únicamente `ZonasView.vue` → `assets/ZonasView.js` (sin cascada, porque
+   no se tocó ningún chunk compartido). Desplegado y verificado igual que
+   el anterior. Respaldo:
+   `/opt/smartrayco-staging/frontend-consolidado-tr069-02d1817-1278120a81/frontend-before.image.tar`
+   (restaura al paso 1, `edbdd3d`).
+
+3. **Hallazgo real #2, corregido en el camino — `66bc0a0ca0a2e75e2c7aa46181ef843a1bc427ed`:**
+   verificando un enlace directo (carga en frío, no navegación SPA) con
+   `?zone=...&nap=...` ya en la URL, el filtro de NAP se perdía: el
+   `watch(zoneFilter, ...)` que limpia una NAP "incompatible" al cambiar de
+   zona se disparaba antes de que `napOptionsAll` terminara de cargar
+   (`infraStore`/`fibra` seguían en vuelo) y, al no encontrar todavía esa
+   NAP, la trataba como incompatible y la borraba — perdiendo el filtro
+   que el enlace pedía. **Esta carrera nunca se manifestaba en las pruebas
+   anteriores** porque todas cambiaban el filtro vía UI con los datos ya
+   cargados, nunca cargando ambos parámetros juntos desde cero — exactamente
+   el tipo de caso que esta verificación en producción estaba pensada para
+   encontrar. Corregido ignorando esa limpieza mientras
+   `napSourceLoading` sigue en `true`. Prueba de regresión agregada
+   (enlace directo con zona+NAP juntos desde la primera carga): 20/20 PASS,
+   100/100 sin regresión en el laboratorio existente, 664/664 de la suite
+   completa. Alcance: `OltDetailView.vue` → `assets/OltDetailView.js` +
+   `assets/OltDetailView.css` (el CSS cambió de hash por el mismo archivo
+   `.vue`, sin cambio de estilos). Desplegado y verificado. Respaldo:
+   `/opt/smartrayco-staging/frontend-consolidado-tr069-66bc0a0-de8f226c1b/frontend-before.image.tar`
+   (restaura al paso 2, `02d1817`).
+
+**Candidato final en producción:** `66bc0a0ca0a2e75e2c7aa46181ef843a1bc427ed`.
+Backend, Caddy, Mongo y GenieACS confirmados sin tocar en los 3 pasos
+(mismo `Id` de contenedor y mismo `started` antes y después de cada uno).
+Ninguna migración, ninguna variable de entorno, ningún permiso, cero
+tareas a GenieACS (`ssidTasksSent:0` en los 3).
+
+**Verificación funcional con sesión real ya autenticada en el navegador**
+(sin pedir ni adivinar credenciales), datos reales de producción:
+- Detalle OLT (`RAYCO ZTE C 300`, 804 ONTs reales): cascada zona→NAP
+  funcionando (zona "PON 1 - AO" ofrece sus ~15 cajas NAP reales); filtro
+  por una NAP puntual (`NAP - AO - 13`) trae exactamente sus 3 ONTs reales;
+  "Sin NAP asignada" dentro de una zona (2 resultados) y entre todas las
+  zonas (14 resultados, varias zonas) correcto y distinto; estado de
+  conexión ("En línea · hace 21 min", "Sin conexión · hace 5 h") separado
+  en su propia línea de "Administrativamente deshabilitada"; filtros
+  conservados al abrir una ONU real y volver; enlace directo con
+  zona+NAP en la URL conservado tras el hallazgo #2 corregido.
+- Zonas: "Con zona, sin NAP" lista 15 servicios reales, vigente/cancelado
+  distinguidos, "Pendiente de vincular" para direcciones sin dato (nunca
+  inventado); enlace "Ubicación del servicio" abre el contrato correcto en
+  su pestaña Ubicación (confirmado tras el hallazgo #1: Zona/NAP reales
+  del formulario coinciden con lo mostrado en Zonas) **sin guardar nada**
+  (navegación posterior sin bloqueo ni diálogo de cambios sin guardar).
+- Buscadores de Clientes (790 clientes reales) e Inventario (90 ítems
+  reales): se escribió una palabra completa en cada uno y
+  `document.activeElement` se verificó programáticamente — el campo de
+  búsqueda sigue siendo el elemento enfocado después de que la lista se
+  re-renderizó, confirmando que la corrección de foco ya desplegada sigue
+  intacta.
+- Versión y assets: `/release-manifest.json` público confirmó
+  `commit: 66bc0a0...` y el hash real de `OltDetailView-t-8iP4nG.js`
+  coincide con el artefacto realmente servido (`Network` del navegador).
+  Cero errores nuevos de consola en cargas limpias; un único mensaje
+  transitorio ("Error en la conexión de eventos de la OLT: network error")
+  apareció una vez durante navegaciones muy rápidas consecutivas de esta
+  misma verificación (abrir/cerrar la conexión SSE de telemetría en vivo
+  repetidamente) — no se repitió en una carga limpia posterior y no está
+  relacionado con el código tocado en esta tarea (`connectOltEvents` en
+  `oltStore` no se modificó).
+
+**Limitación real encontrada, no corregida a propósito (fuera del alcance
+pedido — "corrige únicamente los fallos", esto no es un fallo):** en la
+zona real "PON 1 - AO", los nombres de caja NAP tienen dos convenciones de
+espaciado inconsistentes en los datos ya existentes (`"NAP - AO - 08"` con
+espacio antes del número vs. `"NAP - AO -03"` sin espacio) — el orden
+natural (`compareNapName`, ya probado con nombres consistentes) agrupa
+primero las de un formato y después las del otro en vez de intercalar
+1,2,3...16 de corrido. No es un error de la función de orden: con nombres
+formateados de manera consistente SÍ ordena 1,2,3...10 correctamente (caso
+cubierto por las pruebas unitarias y por el laboratorio de navegador). Es
+una inconsistencia real y preexistente en cómo se nombraron esas cajas NAP
+hace tiempo — normalizarla (en los datos o en la comparación) es una
+mejora de alcance distinto, no incluida en esta tarea.
+
+**Rollback disponible y probado (`rollbackTested:true` en los 3
+`prepare`):** restaurar la imagen `frontend-before.image.tar` del paso que
+se quiera deshacer (comando `docker load` + recrear el contenedor con esa
+imagen, mismo procedimiento ya usado en todas las releases anteriores de
+esta familia). Para deshacer **todo** el filtro de NAP de una vez, usar el
+respaldo del paso 1 (`.../frontend-consolidado-tr069-edbdd3d-4576dd85fd/`),
+que restaura el frontend exactamente a `7d02aec` (búsqueda sin pérdida de
+foco, sin el filtro de NAP). El backend nunca cambió en ningún paso, así
+que un rollback de frontend no requiere tocarlo ni reiniciarlo.
