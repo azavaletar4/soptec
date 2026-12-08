@@ -1,5 +1,82 @@
 # Detalle de OLT — alcance de release y procedimiento de despliegue/rollback
 
+## DESPLEGADO Y VERIFICADO EN PRODUCCIÓN (08/12/2026 ~16:12 UTC, autorizado expresamente)
+
+Ejecutado con el procedimiento existente (`scripts/frontend-consolidation-release.cjs`
+`package`→`prepare`→`build`→`deploy`→`verify`, sin omitir ningún control),
+alcance real `backendSources:["server/src/routes/olt.ts"]` +
+`frontendSources` (8 archivos de producto + `package.json` + el test nuevo
+`src/lib/__tests__/oltDetailPresentation.test.ts`, ambos exigidos por el
+propio contrato al comparar contra el manifiesto público previamente
+desplegado — no por decisión arbitraria).
+
+**Candidato:** `8ff2ceb507e752854da696133ad12db1a538452a` (el mismo
+autorizado). **Versión previa:** frontend `9060081e2d8588ab9ebcd274805b63c95ffa09a9`
+(sin cambios desde la sesión anterior — confirmado antes de tocar nada),
+backend sin commit identificable por tag (imagen generica
+`smartrayco-backend`, `sha256:75f6a66e...`, sin el fix — confirmado por
+`grep cacheError` adentro, sin resultados).
+
+**Respaldo (rollback disponible):** ambas imágenes anteriores, en
+`/opt/smartrayco-staging/frontend-consolidado-tr069-8ff2ceb-ec9fcc2341/`:
+`backend-before.image.tar` y `frontend-before.image.tar`. `prepare` dejó
+`rollbackTested:true` antes de construir nada.
+
+**Build:** `reproducible:true` (doble build, byte a byte igual),
+`contractGuardValidatedReadOnly:true`, `frontendChangedAssets` exactamente
+los 4 declarados (`assets/OltDetailView.css`, `assets/OltDetailView.js`,
+`assets/index.css`, `assets/index.js`) — sin efecto cascada esta vez.
+
+**Deploy/verify:** `servicesChanged:["backend","frontend"]`,
+`artifactsVerified:148`, `unauthenticatedStatus:401`, `ssidTasksSent:0`,
+11 rutas públicas (incluida `/olt`) con el mismo hash de `index.html`.
+Caddy/Mongo/GenieACS **sin tocar** — mismo `Id` y `StartedAt` exactos
+antes y después (confirmado por fuera del script también, con el mismo
+`docker inspect` usado como línea base al iniciar la tarea).
+`FINANCE_AUTO_INVOICE_CONTRACT_IDS` y el resto de la configuración
+efectiva del backend: **sin cambios**, confirmado por el propio
+`environment_hashes()` del script (hash por variable sobre
+`.Config.Env`, no sobre `printenv` crudo — un chequeo propio adicional
+con `printenv` dio una huella distinta por el `HOSTNAME` propio de cada
+contenedor nuevo, ruido esperado, no una señal real de deriva; aislado y
+descartado antes de concluir).
+
+**Verificación funcional real, con sesión autenticada ya abierta en el
+navegador** (no se solicitó ni se adivinó ninguna credencial): se abrió
+`/olt` → `RAYCO ZTE C 300` con datos reales (728 en línea, 76 sin
+conexión, 12 sin autorizar, 45 deshabilitadas) — confirma que el `GET
+/:id/summary` corregido devuelve 200 con datos reales, no la forma
+vacía ni un error. Pestaña **Telemetría** con datos reales (46 °C, CPU
+13 %, RAM 29 %, 3129 h) — confirma `GET /:id/health` corregido también
+con datos reales. Búsqueda "Pardave" → 1 resultado → **Ver detalle** de
+la ONU (Rx ONU -17.45 dBm / Tx ONU 2.04 dBm, nunca "Rx OLT") → enlace
+**Ver ficha del cliente** presente y clickeado → al volver, el filtro
+"Pardave" seguía aplicado (contexto en URL conservado, sin remonte).
+Pestaña **Alertas** también con datos reales, sin errores. Cero mensajes
+de error en consola del navegador en todo el recorrido. Navegación
+adicional de sanidad (sin tocar nada): `/clientes` (787 vigentes) y
+`/facturación` (panel de cobranza real) cargan sin errores de consola —
+sin regresión observable.
+
+**No se ejecutó ni se intentó**: ningún clic en "Actualizar ahora",
+"Escanear", "Consultar señal", "Editar información", "Habilitar TR-069",
+"Configurar WAN/PPPoE" ni ninguna otra acción de escritura/comando real
+sobre OLT/ONT/MikroTik — todo lo verificado arriba son lecturas que la
+propia pantalla ya dispara al abrir.
+
+**Pendiente real (no técnico):** el código desplegado (`8ff2ceb`) sigue
+**sin publicarse en GitHub** — esta tarea no incluyó push/merge, por
+pedido explícito. Producción y el repositorio remoto están ahora
+desincronizados (regla de "Disciplina de sincronización GitHub y
+despliegues" de `CLAUDE.md`, punto 1: confirmar respaldo en GitHub antes
+de desplegar — en este caso el despliegue fue autorizado primero,
+explícitamente, sobre un candidato ya validado localmente; el respaldo en
+GitHub queda como siguiente paso, no como bloqueo retroactivo). El
+propietario/Codex deben publicar esta rama normalmente
+(`git push origin ui/detalle-olt-20261208`, sin PR a `main` todavía)
+antes de que otra sesión construya algo más encima.
+
+
 Continuación de `docs/DETALLE-OLT-REDISENO-20261208.md` y
 `docs/DETALLE-OLT-HALLAZGOS-CLAUDE-20261208.md`. Este documento cubre
 exclusivamente lo nuevo de esta pasada: la corrección del hallazgo #3 de

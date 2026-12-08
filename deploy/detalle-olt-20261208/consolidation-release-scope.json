@@ -1,13 +1,14 @@
 {
   "version": 1,
-  "sourceCommit": "befc378",
-  "note": "Rediseno de Detalle de OLT (frontend, base 9060081) + correccion puntual de backend en GET /:id/summary y GET /:id/health (hallazgo Codex #3). Primera vez que esta rama declara backendSources: antes del commit 413dc8a el alcance era frontend-only.",
+  "sourceCommit": "8ff2ceb507e752854da696133ad12db1a538452a",
   "backendSources": [
     "server/src/routes/olt.ts"
   ],
   "frontendSources": [
+    "package.json",
     "src/App.vue",
     "src/components/olt/RetiredOntsPanel.vue",
+    "src/lib/__tests__/oltDetailPresentation.test.ts",
     "src/lib/oltDetailPresentation.ts",
     "src/views/olt/DisabledOntsTab.vue",
     "src/views/olt/OltDetailView.vue",
@@ -20,6 +21,5 @@
     "assets/OltDetailView.js",
     "assets/index.css",
     "assets/index.js"
-  ],
-  "frontendAssetsNote": "Heredado del alcance verificado el 06/12/2026 para el mismo conjunto de vistas (ver deploy/onu-ui-20261205/compose-normalizacion.json). DEBE reconfirmarse con 'build' real contra la imagen EN VIVO antes de desplegar -- un build nuevo puede renombrar/ampliar esta lista por el mismo efecto cascada de hashes de Vite ya documentado para esta rama (ver ESTADO_DESARROLLO.md, detalle de cliente 06/12). No se ejecuto 'build' en esta tarea."
+  ]
 }
