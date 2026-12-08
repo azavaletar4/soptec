@@ -18,7 +18,24 @@ const units = ref<SearchUnit[]>([]);
 const selected = ref<SearchUnit | null>(null);
 const initialPage = Number(route.query.searchPage ?? 0);
 const page = ref(Number.isSafeInteger(initialPage) && initialPage >= 0 ? initialPage : 0);
-watch(page, (value) => { void router.replace({ query: { ...route.query, q: props.query, searchPage: value || undefined } }); });
+// Este componente ya no se remonta en cada cambio de query (ver App.vue,
+// InventarioView.vue) — sin este watcher, Atrás/Adelante del navegador ya
+// no reflejaría el searchPage restaurado porque `page` solo se leía una
+// vez al montar. `restoringPage` evita que la restauración dispare de
+// vuelta el router.replace de abajo.
+let restoringPage = false;
+watch(() => route.query.searchPage, (raw) => {
+  const parsed = Number(raw ?? 0);
+  const next = Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+  if (next === page.value) return;
+  restoringPage = true;
+  page.value = next;
+  restoringPage = false;
+});
+watch(page, (value) => {
+  if (restoringPage) return;
+  void router.replace({ query: { ...route.query, q: props.query, searchPage: value || undefined } });
+});
 const more = ref(false);
 const loading = ref(false);
 const error = ref('');

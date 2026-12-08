@@ -66,11 +66,17 @@ const editing = ref<Client | null>(null);
 const saving = ref(false);
 const formError = ref<string | null>(null);
 const pendingPppoeHint = ref<string | null>(null);
-// Filtros/orden/pestaña se leen una sola vez de la URL al montar (persisten
-// al abrir una ficha y volver — ver goBack() en ClientDetailView.vue, que
-// usa router.back() en vez de un push fijo a "/clientes" sin query — y se
-// reescriben en la URL con router.replace cada vez que el usuario los toca,
-// ver syncFiltersToUrl más abajo).
+// Filtros/orden/pestaña se leen de la URL al montar (persisten al abrir una
+// ficha y volver — ver goBack() en ClientDetailView.vue, que usa
+// router.back() en vez de un push fijo a "/clientes" sin query) y se
+// reescriben en la URL con router.replace cada vez que el usuario los toca
+// (ver syncFiltersToUrl más abajo). App.vue ya NO remonta esta vista por
+// cada cambio de query (route.path como key, no route.fullPath — mismo
+// criterio que 'olt-detalle'): ese remonte era lo que destruía y recreaba
+// el <input> de búsqueda en cada tecla, robándole el foco (bug real
+// reportado). El watcher de route.query de abajo reemplaza esa dependencia
+// del remonte para que Atrás/Adelante del navegador sigan restaurando
+// búsqueda/filtros aunque el componente ya no se destruya.
 const initialListQuery = parseClientsListQuery(route.query);
 const searchQuery = ref(initialListQuery.q);
 const clientSection = ref<ClientSection>(initialListQuery.section);
@@ -83,14 +89,36 @@ function syncFiltersToUrl() {
     section: clientSection.value, q: searchQuery.value, status: statusFilter.value,
     service: serviceFilter.value, sort: sortColumn.value, dir: sortDirection.value,
   });
+  const expected = router.resolve({ path: '/clientes', query }).fullPath;
+  if (expected === route.fullPath) return;
   router.replace({ path: '/clientes', query }).catch(() => {});
 }
+// true mientras se aplica un cambio de route.query ORIGINADO fuera de este
+// componente (Atrás/Adelante, un link externo) — evita que ese mismo cambio
+// dispare de vuelta un router.replace innecesario. Mismo patrón que
+// OltDetailView.vue (restoringRoute).
+let restoringRoute = false;
+watch(() => route.query, (q) => {
+  const parsed = parseClientsListQuery(q);
+  restoringRoute = true;
+  searchQuery.value = parsed.q;
+  clientSection.value = parsed.section;
+  statusFilter.value = parsed.status;
+  serviceFilter.value = parsed.service;
+  sortColumn.value = parsed.sort;
+  sortDirection.value = parsed.dir;
+  restoringRoute = false;
+});
 let searchSyncTimer: ReturnType<typeof setTimeout> | undefined;
 watch(searchQuery, () => {
+  if (restoringRoute) return;
   clearTimeout(searchSyncTimer);
   searchSyncTimer = setTimeout(syncFiltersToUrl, 300);
 });
-watch([clientSection, statusFilter, serviceFilter, sortColumn, sortDirection], syncFiltersToUrl);
+watch([clientSection, statusFilter, serviceFilter, sortColumn, sortDirection], () => {
+  if (restoringRoute) return;
+  syncFiltersToUrl();
+});
 // Si se navega a una ficha (goToDetail) con el debounce de busqueda todavia
 // pendiente, ese setTimeout sobrevive al desmontaje y dispararia un
 // router.replace sobre "/clientes" mientras el usuario ya esta viendo la

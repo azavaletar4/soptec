@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import InventorySearchResults from '@/components/inventario/InventorySearchResults.vue';
 import AppLayout from '@/components/layout/AppLayout.vue';
@@ -20,7 +20,38 @@ const canDelete = computed(() => auth.isAdminOrAbove);
 
 const showModal = ref(false);
 const searchQuery = ref(String(route.query.q ?? ''));
-watch(searchQuery, (q) => { void router.replace({ query: { ...route.query, q: q || undefined, searchPage: undefined } }); });
+// App.vue ya NO remonta esta vista por cada cambio de query (route.path
+// como key, no route.fullPath — mismo criterio que 'olt-detalle'): ese
+// remonte destruía y recreaba el <input> de búsqueda en cada tecla (cada
+// router.replace de abajo cambiaba route.fullPath), robándole el foco (bug
+// real reportado). `restoringRoute` evita que el watcher de route.query de
+// abajo (necesario para que Atrás/Adelante del navegador sigan
+// funcionando ahora que el componente ya no se destruye) dispare de vuelta
+// un router.replace innecesario. El debounce de 300ms es nuevo — antes
+// cada tecla escribía la URL al toque; ya no hace falta, la búsqueda
+// remota real (InventorySearchResults.vue) ya debounca/aborta por su
+// cuenta via su prop `revision`.
+let restoringRoute = false;
+let searchSyncTimer: ReturnType<typeof setTimeout> | undefined;
+function syncSearchToUrl() {
+  const query = { ...route.query, q: searchQuery.value || undefined, searchPage: undefined };
+  const expected = router.resolve({ query }).fullPath;
+  if (expected === route.fullPath) return;
+  void router.replace({ query });
+}
+watch(() => route.query.q, (q) => {
+  const next = String(q ?? '');
+  if (next === searchQuery.value) return;
+  restoringRoute = true;
+  searchQuery.value = next;
+  restoringRoute = false;
+});
+watch(searchQuery, () => {
+  if (restoringRoute) return;
+  clearTimeout(searchSyncTimer);
+  searchSyncTimer = setTimeout(syncSearchToUrl, 300);
+});
+onBeforeUnmount(() => clearTimeout(searchSyncTimer));
 const searchRevision = ref(0);
 const editingProduct = ref<InventoryProduct | null>(null);
 
