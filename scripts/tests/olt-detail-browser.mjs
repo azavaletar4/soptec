@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const base='http://127.0.0.1:5298', output='docs/evidencias/detalle-olt-20261208';
 await mkdir(output,{recursive:true});
 const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--disable-extensions','--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1;localhost','--remote-debugging-port=0','--user-data-dir='+await mkdtemp(join(tmpdir(),'rayco-olt-')),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
-let ws, sequence=0, lastStep='inicio', acceptNextDialog=false; const pending=new Map(),errors=[],external=[],checks=[],dialogs=[],shots=[];
+let ws, sequence=0, lastStep='inicio', acceptNextDialog=false; const pending=new Map(),errors=[],external=[],checks=[],dialogs=[],shots=[],layoutMetrics={};
 const check=(value,label)=>{assert(value,label);checks.push(label);};
 try {
   const endpoint=await new Promise((resolve,reject)=>{let log='';const timer=setTimeout(()=>reject(Error('Chrome timeout')),20000);chrome.stderr.on('data',b=>{log+=b;const m=log.match(/DevTools listening on (ws:\/\/\S+)/);if(m){clearTimeout(timer);resolve(m[1]);}});chrome.on('error',reject);});
@@ -24,12 +24,25 @@ try {
   const viewport=async(width,height)=>{await c('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<641});await new Promise(r=>setTimeout(r,400));};
   const shot=async name=>{const r=await c('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name+'.png'),Buffer.from(r.data,'base64'));shots.push(name);};
   const noOverflow=async()=>check(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Sin desborde horizontal de página');
+  const key=async(key,code,windowsVirtualKeyCode,modifiers=0)=>{await c('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode,modifiers,...(key==='Enter'?{text:'\r'}:key===' '?{text:' '}:{})});await c('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode,modifiers});};
+  const alertLinks=async(mobile)=>{
+    check(await evaluate(`(()=>{const box=document.querySelector('section[aria-label="Alertas"] tbody .olt-row-links');const [a,b]=box.children;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return a.tagName==='A'&&b.tagName==='BUTTON'&&a.href.includes('/clientes/')&&x.height>=${mobile?44:36}&&y.height>=${mobile?44:36}&&(y.left>=x.right+7||y.top>=x.bottom+7)})()`),'Alertas: accesos separados, sin superposición y con área independiente '+(mobile?'móvil':'escritorio'));
+    await evaluate('document.querySelector("section[aria-label=Alertas] tbody .olt-row-links a").focus()');
+    await key('Tab','Tab',9);check(await evaluate('document.activeElement.textContent.trim()==="Ver ONU"'),'Tab llega de cliente a ONU');
+    check(await evaluate('getComputedStyle(document.activeElement).outlineStyle!=="none"'),'Foco de teclado visible en ONU');
+    await key('Tab','Tab',9,8);check(await evaluate('document.activeElement.textContent.trim()==="Ver cliente"'),'Shift+Tab regresa al acceso cliente');
+    await key('Tab','Tab',9);const count=await evaluate('__oltLab.calls.length');await key('Enter','Enter',13);await until('!!document.querySelector(".onu-panel")');await key('Escape','Escape',27);await until('!document.querySelector(".onu-panel")');
+    check(await evaluate('__oltLab.calls.length')===count,'Abrir y cerrar ONU con teclado no agrega consultas');
+  };
   const load=async(query='')=>{await c('Page.navigate',{url:base+'/olt/00000000-0000-4000-8000-000000000001'+query});await until('!!window.__oltLab?.router&&!!document.querySelector(".olt-table")&&__oltLab.streams===1');};
   const list='section[aria-label="Listado de ONTs"]';
   await viewport(1366,768);await load();
   check(await evaluate('document.querySelectorAll("[data-ont-id]").length===25'),'800 ONTs con 25 filas renderizadas');
   check(await evaluate('document.body.innerText.includes("800 ONTs cargadas")'),'Alcance de búsqueda explícito');
   check(await evaluate('document.querySelector("[data-ont-id]").getBoundingClientRect().top<680'),'Cabecera, resumen, navegación, filtros y primeras filas en 1366×768');
+  Object.assign(layoutMetrics,await evaluate('({firstRowTop:document.querySelector("[data-ont-id]").getBoundingClientRect().top,visibleCompleteRows:[...document.querySelectorAll("[data-ont-id]")].filter(r=>r.getBoundingClientRect().bottom<=768).length,indicatorHeight:document.querySelector(".olt-stat").getBoundingClientRect().height})'));
+  check(layoutMetrics.visibleCompleteRows>=2&&layoutMetrics.indicatorHeight<=70,'Cabecera compacta: al menos dos filas completas y tarjetas de hasta 70 px');
+  check(await evaluate('getComputedStyle(document.querySelector("[data-ont-id] .olt-mono:last-child")).fontSize==="14px"&&getComputedStyle(document.querySelector("[data-ont-id] td:nth-child(4) b")).fontSize==="14px"'),'Seriales y valores Rx/Tx a 14 px');
   check(await evaluate('!document.body.innerText.includes("username")&&!document.body.innerText.includes("synthetic-refresh")'),'Cabecera sin credenciales');
   await noOverflow();await shot('01-onts-escritorio');
   const before=await evaluate('__oltLab.calls.length');
@@ -50,10 +63,14 @@ try {
   check(await evaluate('__oltLab.calls.length')===before+detailCalls.length,'Filtrar y paginar no añaden consultas');await shot('03-filtros-combinados');
   await click('Limpiar');await tab('Puertos PON');
   check(await evaluate('document.querySelectorAll(".olt-slot").length===2&&document.querySelectorAll(".olt-pon-card").length===20'),'Dos slots y veinte puertos físicos');await shot('04-puertos-escritorio');
+  check(await evaluate('!document.body.innerText.includes("datos ambiguos")&&!document.body.innerText.includes("Revisar vínculos · 0 pendientes")'),'PON: sin etiqueta genérica ni aviso de cero pendientes');
+  const ponCalls=await evaluate('__oltLab.calls.length');await evaluate('document.querySelector(".olt-catalog-issues summary").focus()');await key(' ','Space',32);await until('document.querySelector(".olt-catalog-issues").open');
+  check(await evaluate('document.querySelector(".olt-catalog-issues").innerText.includes("40 ONTs sin zona de referencia en el catálogo")'),'PON: 40 ONTs conserva conteo y explica ausencia de referencia');await shot('04b-puertos-explicacion');
+  await key('Tab','Tab',9);check(await evaluate('document.activeElement.textContent.includes("Ver desglose")'),'Tab llega al desglose PON');await key('Enter','Enter',13);await until('!!document.querySelector(".max-w-5xl")');check(await evaluate('document.querySelector(".max-w-5xl").textContent.includes("Sin zona oficial")'),'Desglose muestra ausencia de zona del catálogo');check(await evaluate('__oltLab.calls.length')===ponCalls,'Explicación y desglose de PON accesibles con teclado y sin consultas');await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="✕").click()');
   await evaluate('document.querySelectorAll(".olt-pon-select")[10].click()');await until('document.body.innerText.includes("Slot/puerto 2/1")');
   check(await evaluate('document.querySelectorAll("[data-ont-id]").length===25&&document.body.innerText.includes("40 resultados")'),'Seleccionar PON lleva a ONTs con filtro físico');await click('Slot/puerto 2/1 ×');
   await tab('Telemetría');await shot('05-telemetria-escritorio');check(await evaluate('document.querySelectorAll(".olt-health").length===4&&!document.querySelector(".olt-health svg")'),'Cuatro métricas compactas sin medidores');
-  await tab('Alertas');check(await evaluate('document.querySelectorAll("section[aria-label=Alertas] tbody tr").length<=25'),'Incidencias paginadas en una categoría');await shot('06-alertas-conectividad');
+  await tab('Alertas');check(await evaluate('document.querySelectorAll("section[aria-label=Alertas] tbody tr").length<=25'),'Incidencias paginadas en una categoría');await alertLinks(false);await evaluate('window.scrollTo(0,0)');await shot('06-alertas-conectividad');
   await fill('section[aria-label=Alertas] .olt-filters select','suspended');check(await evaluate('!document.querySelector("section[aria-label=Alertas]").innerText.includes("Por deuda")'),'Suspensión administrativa sin deuda inferida');await shot('07-alertas-suspensiones');
   await click('Historial');await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Ver historial ▼")).click()');await until('document.body.innerText.includes("Evento registrado")');await shot('08-alertas-historial');
   await evaluate('__oltLab.event("oltAlert",{ontDbId:__oltLab.rows[7].id,kind:"offline",at:new Date().toISOString(),message:"Alerta sintética"})');await click('Notificaciones de esta sesión · 1');await shot('09-notificaciones-sesion');
@@ -81,8 +98,14 @@ try {
   await c('Page.navigate',{url:base+'/olt/00000000-0000-4000-8000-000000000001?role=TECNICO_RED'});await until('location.pathname.startsWith("/campo")');check(await evaluate('!document.querySelector(".olt-detail")'),'TECNICO_RED conserva restricción de ruta existente');
   await load('?filter=offline&pon=2/1&page=2');check(await evaluate('document.body.innerText.includes("Total offline")&&document.body.innerText.includes("Slot/puerto 2/1")&&document.querySelectorAll("[data-ont-id]").length>0'),'Enlace directo existente y puerto físico; página fuera de rango ajustada');
   await load('?brand=huawei&section=pon');check(await evaluate('document.body.innerText.includes("Capacidad no confirmada")&&!document.querySelector(".olt-pon-card .olt-bar")'),'Otros fabricantes no asumen 128');
+  await load('?scenario=catalog&section=pon');await evaluate('document.querySelector(".olt-catalog-issues").open=true');check(await evaluate('document.querySelector(".olt-catalog-issues").innerText.includes("40 ONTs con varias zonas de referencia")&&document.querySelector(".olt-catalog-issues").innerText.includes("PON 01 - Norte · PON 01 - Sur")'),'PON: referencia duplicada muestra las zonas reales del catálogo');check(await evaluate('[...document.querySelectorAll(".olt-pon-card button")].some(b=>/Revisar vínculos · [1-9]/.test(b.textContent))'),'PON: pendientes positivos conservan su aviso');await shot('27-catalogo-duplicado');
+  await load('?scenario=long');await click('Mostrar columnas secundarias');await noOverflow();await shot('28-onts-textos-largos');
+  await tab('Alertas');await fill('section[aria-label=Alertas] .olt-filters input','Apellidos compuestos');check(await evaluate('document.querySelector("section[aria-label=Alertas] tbody").textContent.includes("Apellidos compuestos")'),'Texto largo presente en la fila de Alertas comprobada');await alertLinks(false);await noOverflow();await evaluate('window.scrollTo(0,0)');await shot('29-alertas-textos-largos');
+  await viewport(390,844);await alertLinks(true);await noOverflow();await evaluate('document.querySelector("section[aria-label=Alertas] tbody tr").scrollIntoView();window.scrollBy(0,-80)');await shot('30-alertas-textos-largos-movil');
+  await tab('ONTs');await noOverflow();await evaluate('document.querySelectorAll(".olt-surface")[0].scrollIntoView();window.scrollBy(0,-70)');await shot('31-onts-textos-largos-movil');
+  await tab('Puertos PON');await noOverflow();await evaluate('document.querySelector(".olt-catalog-issues").open=true;document.querySelectorAll(".olt-surface")[1].scrollIntoView();window.scrollBy(0,-70)');await shot('32-puertos-textos-largos-movil');
   check(errors.length===0,'Sin excepciones de navegador');check(external.length===0,'Cero solicitudes de red externas');
-  await writeFile(join(output,'resultado.json'),JSON.stringify({at:new Date().toISOString(),checks,shots,errors,external,dialogs:dialogs.map(d=>d.message),realOperations:0},null,2)+'\n');
+  await writeFile(join(output,'resultado.json'),JSON.stringify({at:new Date().toISOString(),checks,shots,layoutMetrics,errors,external,dialogs:dialogs.map(d=>d.message),realOperations:0},null,2)+'\n');
   await writeFile(join(output,'index.html'),'<!doctype html><meta charset="utf-8"><title>Revisión Detalle OLT</title><style>body{font:14px system-ui;background:#eef3f8;color:#263e56;margin:30px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}article{background:white;padding:15px;border-radius:12px}img{width:100%;border:1px solid #dde6ef}a{color:#286ca9}</style><h1>Detalle de OLT · revisión local</h1><p>Componentes reales, 800 ONTs sintéticas y transporte aislado. '+checks.length+' comprobaciones.</p><p><a href="/olt/00000000-0000-4000-8000-000000000001">Abrir vista previa interactiva</a> · <a href="resultado.json">Resultado de pruebas</a></p><main>'+shots.map(s=>'<article><h3>'+s+'</h3><a href="'+s+'.png"><img loading="lazy" src="'+s+'.png"></a></article>').join('')+'</main>');
   console.log('OLT_DETAIL_PASS: '+checks.length+' comprobaciones; '+shots.length+' capturas; cero solicitudes externas');
 }catch(e){console.error('Último paso:',lastStep);console.error(JSON.stringify(errors));throw e;}

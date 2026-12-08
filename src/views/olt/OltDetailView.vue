@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { filterOltOnts, healthMetrics } from '@/lib/oltDetailPresentation';
+import { filterOltOnts, healthMetrics, ponCatalogIssueBreakdown } from '@/lib/oltDetailPresentation';
 import { filterStalePendingOnus } from '@/lib/provisioningUi';
 import { computePonOccupancy } from '@/lib/oltCapacity';
 import { buildOfficialPonZoneCatalog, comparePonZone, type PonZoneMatch } from '@/lib/ponZoneMapping';
@@ -1061,12 +1061,11 @@ async function handleSaveAcsProfile() {
 </span>
 <span>{{ stat.label }}</span>
 <strong>{{ summaryLoading && !summary ? '…' : summary ? summary[stat.key as keyof OltSummary] : '—' }}</strong>
-<small>ONTs · resumen sincronizado</small>
 </div>
         </div>
         <p v-if="summaryError" class="olt-notice error" role="alert">{{ summaryError }}{{ summary ? ' · Se conserva la lectura anterior.' : '' }}</p>
         <details class="olt-calculation">
-<summary>Qué cuentan estos indicadores</summary>
+<summary>ONTs del resumen guardado · Cómo se cuentan estos indicadores</summary>
 <p>Son conteos de ONTs del resumen guardado. Rx ONU baja usa el umbral existente de −27 dBm. Pueden solaparse: una ONT deshabilitada puede figurar sin conexión. No se suman. Las listas usan registros y lecturas propios; sus cifras pueden diferir.</p>
 <button :disabled="summaryLoading" @click="loadSummary">{{ summaryLoading ? 'Consultando…' : 'Volver a consultar solo el resumen guardado' }}</button>
 </details>
@@ -1247,7 +1246,8 @@ async function handleSaveAcsProfile() {
 <i :style="{width: p.pct+'%'}">
 </i>
 </div>
-<p>{{ p.count }} / {{ p.max }} · límite GPON usado por la aplicación</p>
+<p>{{ p.count }} / {{ p.max }} · referencia GPON de la aplicación</p>
+<p>Capacidad configurada/verificada: no disponible</p>
 </template>
 <p v-else>Capacidad no confirmada</p>
 <button v-if="p.dominantZone" class="olt-plain" @click="openPonZoneDetail(p, p.dominantZone.zoneId, p.dominantZone.zoneName)">{{ p.dominantZone.zoneName }} · {{ p.dominantZone.count }} predominantes</button>
@@ -1257,9 +1257,17 @@ async function handleSaveAcsProfile() {
 <button v-for="z in p.zoneBreakdown.slice(1)" :key="z.zoneId" class="olt-plain" @click="openPonZoneDetail(p,z.zoneId,z.zoneName)">{{ z.zoneName }} · {{ z.count }}</button>
 <button class="olt-plain" @click="openPonZoneDetail(p,null,'Sin zona identificada')">Sin zona · {{ sinZonaCount(p) }}</button>
 </details>
-<button class="olt-plain" @click="openDiscrepancyModal(p)">Revisar vínculos · {{ ponPortIssues(p).pendienteVinculacion }} pendientes</button>
+<button v-if="ponPortIssues(p).pendienteVinculacion > 0" class="olt-plain" @click="openDiscrepancyModal(p,'unlinked')">Revisar vínculos · {{ ponPortIssues(p).pendienteVinculacion }} pendientes</button>
+<button v-else class="olt-plain" @click="openDiscrepancyModal(p)">Ver registros del puerto</button>
 <button v-if="ponPortIssues(p).discrepanciaReal" class="olt-warning" @click="openDiscrepancyModal(p,'zone_mismatch')">{{ ponPortIssues(p).discrepanciaReal }} discrepancias de zona</button>
-<button v-if="ponPortIssues(p).datosAmbiguos" class="olt-warning" @click="openDiscrepancyModal(p,'ambiguous')">{{ ponPortIssues(p).datosAmbiguos }} datos ambiguos</button>
+<details v-if="ponPortIssues(p).datosAmbiguos" class="olt-catalog-issues">
+<summary>{{ ponPortIssues(p).datosAmbiguos }} ONTs con referencia de zona sin resolver</summary>
+<p>La referencia procede del catálogo para el número operativo PON {{ String(p.ponNumber).padStart(2,'0') }}. No confirma una falla del puerto físico ni una discrepancia del cliente.</p>
+<div v-for="issue in ponCatalogIssueBreakdown(ontsOfPort(p))" :key="issue.status">
+<button class="olt-plain" @click="openDiscrepancyModal(p,issue.status)">{{ issue.count }} ONTs {{ issue.label }} · Ver desglose</button>
+<p v-if="issue.zones.length">Zonas declaradas: {{ issue.zones.join(' · ') }}</p>
+</div>
+</details>
 <p v-if="ponZoneMismatchOfficialName(p)" class="olt-warning">Zona de catálogo: {{ ponZoneMismatchOfficialName(p) }}</p>
 <p v-if="ponZoneAmbiguousCount(p)" class="olt-warning">{{ ponZoneAmbiguousCount(p) }} zonas de catálogo para este número operativo</p>
 </article>
@@ -1380,8 +1388,10 @@ async function handleSaveAcsProfile() {
 <td data-label="Estado">{{ alertCategory === 'suspended' ? suspensionLabel(r.ontDbId) : 'Sin conexión' }}</td>
 <td data-label="Detección / lectura">{{ alertCategory === 'offline' ? (disconnectDetectedAt.get(r.ontDbId) ? 'Detectado: ' + formatPeruDateTime(disconnectDetectedAt.get(r.ontDbId)!) : 'Detección no disponible') : (ontLastSyncedAt(r.ontDbId) ? 'Último cambio registrado: ' + formatPeruDateTime(ontLastSyncedAt(r.ontDbId)!) : 'Fecha no disponible') }}</td>
 <td data-label="Accesos">
+<div class="olt-row-links">
 <router-link :to="'/clientes/'+r.client.id+'/servicios/'+r.contract.id">Ver cliente</router-link>
 <button class="olt-link" @click="openOntFromAlert(r.ontDbId)">Ver ONU</button>
+</div>
 </td>
 </tr>
 <tr v-for="o in otherAlertRows.slice((alertPage-1)*25,alertPage*25)" :key="o.id">
@@ -1394,7 +1404,9 @@ async function handleSaveAcsProfile() {
 <td data-label="Estado">{{ alertCategory === 'unlinked' ? (o.client_id ? 'Cliente sin contrato verificado' : 'Sin cliente vinculado') : alertCategory === 'online' ? 'En línea' : 'Estado no confirmado' }}</td>
 <td data-label="Lectura">{{ o.last_synced_at ? formatPeruDateTime(o.last_synced_at) : 'Fecha no disponible' }}</td>
 <td data-label="Accesos">
+<div class="olt-row-links">
 <button class="olt-link" @click="openOntDetail(o)">Ver ONU</button>
+</div>
 </td>
 </tr>
 </tbody>
@@ -1416,9 +1428,11 @@ async function handleSaveAcsProfile() {
 <strong>{{ a.kindLabel }}</strong>
 <span>{{ a.client?.name || 'Sin vínculo verificado' }} · {{ a.contract?.contractNumber || 'Sin contrato' }} · {{ a.serial }} · Slot {{ a.slot }} / Puerto {{ a.port }} · {{ a.zoneName || 'Sin zona' }}</span>
 <span>Detectado: {{ a.atFormatted }} (Perú)</span>
+<div class="olt-row-links">
 <router-link v-if="a.client && a.contract" :to="'/clientes/'+a.client.id+'/servicios/'+a.contract.id">Ver cliente</router-link>
 <button class="olt-link" @click="openOntFromAlert(a.ontDbId)">Ver ONU</button>
 <button @click="oltStore.dismissAlert(a.id)" :aria-label="'Descartar notificación ' + a.kindLabel">Descartar</button>
+</div>
 </article>
 </div>
         <div v-show="alertsTab === 'historial'" class="rounded-xl border border-slate-200 bg-white p-4 mb-4">
@@ -1478,7 +1492,7 @@ async function handleSaveAcsProfile() {
                   <span class="font-semibold text-xs" :class="h.severity === 'critical' ? 'text-red-800' : 'text-emerald-800'">Evento registrado: {{ h.kindLabel }}</span>
                   <span class="text-xs text-slate-500 whitespace-nowrap">{{ relativeTime(h.at) }} · {{ h.atFormatted }} (Perú)</span>
                 </div>
-                <div class="mt-1 text-slate-800 text-sm">
+                <div class="olt-row-links mt-1 text-slate-800 text-sm">
                   <router-link
                     v-if="h.client && h.contract"
                     :to="`/clientes/${h.client.id}/servicios/${h.contract.id}`"

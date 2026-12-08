@@ -1,4 +1,17 @@
 import type { OltOnt, OltHealth } from '../stores/olt';
+import type { OntZoneDiscrepancy } from './ontZoneDiscrepancy';
+
+// Describe the existing classifications; never reclassify or reconcile totals.
+export function ponCatalogIssueBreakdown(rows: readonly Pick<OntZoneDiscrepancy, 'caseStatus' | 'ambiguousCandidates'>[]) {
+  const groups = [
+    { status: 'no_official' as const, label: 'sin zona de referencia en el catálogo' },
+    { status: 'ambiguous_catalog' as const, label: 'con varias zonas de referencia en el catálogo' },
+  ];
+  return groups.map(group => {
+    const matches = rows.filter(row => row.caseStatus === group.status);
+    return { ...group, count: matches.length, zones: [...new Set(matches.flatMap(row => (row.ambiguousCandidates ?? []).map(z => z.name)))] };
+  }).filter(group => group.count > 0);
+}
 
 export type OntListFilter = { search: string; status: string; pon: string; zone: string };
 export function filterOltOnts(rows: readonly OltOnt[], filter: OntListFilter): OltOnt[] {

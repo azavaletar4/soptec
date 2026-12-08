@@ -1,6 +1,6 @@
 .olt-detail {
   color:#23364d;
-  font-size:13px;
+  font-size:14px;
   max-width:1600px;
   margin:auto;
   min-width:0}
@@ -25,7 +25,7 @@
   align-items:center;
   justify-content:space-between;
   gap:16px;
-  margin-bottom:14px}
+  margin-bottom:8px}
 .olt-title {
   display:flex;
   align-items:center;
@@ -64,19 +64,19 @@
 .olt-refresh {
   display:flex;
   flex-direction:column;
-  gap:5px;
+  gap:3px;
   align-items:flex-end}
 .olt-refresh span {
-  font-size:10px;
-  color:#718096}
+  font-size:12px;
+  color:#526579}
 .olt-reading {
   display:flex;
   justify-content:space-between;
   gap:12px;
   flex-wrap:wrap;
-  color:#617286;
-  font-size:11px;
-  margin-bottom:10px}
+  color:#43566b;
+  font-size:14px;
+  margin-bottom:6px}
 .olt-reading strong {
   font-weight:500}
 .olt-warning {
@@ -90,18 +90,18 @@
   background:white;
   border:1px solid #dce4ed;
   border-radius:10px;
-  padding:11px 14px;
+  padding:7px 12px;
   display:grid;
   grid-template-columns:8px 1fr;
   align-items:center;
   column-gap:7px;
-  row-gap:3px}
+  row-gap:1px}
 .olt-stat>span {
   font-size:11px;
   color:#5d6e82}
 .olt-stat strong {
   grid-column:2;
-  font-size:25px;
+  font-size:24px;
   line-height:1.15;
   font-weight:650;
   font-variant-numeric:tabular-nums}
@@ -123,9 +123,9 @@
 .olt-dot.blue {
   background:#397abd}
 .olt-calculation {
-  font-size:11px;
-  color:#697b8e;
-  padding:9px 0}
+  font-size:12px;
+  color:#526579;
+  padding:6px 0}
 .olt-calculation summary {
   width:fit-content}
 .olt-calculation p {
@@ -138,11 +138,11 @@
   display:flex;
   gap:6px;
   border-bottom:1px solid #cfdbe8;
-  margin:8px 0 16px;
+  margin:4px 0 12px;
   overflow-x:auto}
 .olt-tabs button {
   font-size:13px;
-  padding:12px 15px 11px;
+  padding:9px 15px 8px;
   border-bottom:2px solid transparent;
   white-space:nowrap;
   color:#65768a;
@@ -245,19 +245,19 @@
 .olt-table {
   width:100%;
   border-collapse:collapse;
-  font-size:12px}
+  font-size:14px}
 .olt-table th {
   background:#f5f8fc;
   text-align:left;
   color:#6e7e91;
   font-size:10px;
   letter-spacing:.02em;
-  padding:10px 12px;
+  padding:8px 10px;
   border-top:1px solid #e6edf4;
   border-bottom:1px solid #e6edf4;
   font-weight:550}
 .olt-table td {
-  padding:10px 12px;
+  padding:8px 10px;
   border-bottom:1px solid #ecf0f5;
   vertical-align:middle;
   max-width:310px;
@@ -265,21 +265,21 @@
 .olt-table td>span:not(.badge),.olt-table td>small,.olt-table td>strong {
   display:block}
 .olt-table td>span:not(.badge) {
-  font-size:10px;
-  color:#7b899a;
-  margin-top:3px}
+  font-size:14px;
+  color:#43566b;
+  margin-top:2px}
 .olt-table td>strong {
   font-weight:550}
 .olt-table td>small {
-  font-size:9px;
-  color:#946a28;
-  margin-top:5px}
+  font-size:12px;
+  color:#80591c;
+  margin-top:3px}
 .olt-table td>span b {
   color:#4b6279;
   font-variant-numeric:tabular-nums}
 .olt-table td>a,.olt-link {
   color:#286da9;
-  font-size:11px;
+  font-size:14px;
   font-weight:550}
 .olt-mono {
   font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
@@ -357,23 +357,23 @@
   font-weight:650;
   margin:0 0 10px}
 .olt-slot h3 span {
-  font-size:10px;
+  font-size:12px;
   font-weight:400;
-  color:#8392a3;
+  color:#526579;
   margin-left:10px}
 .olt-pon-grid {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(3,minmax(0,1fr));
   gap:10px}
 .olt-pon-card {
   border:1px solid #dbe4ee;
   border-radius:9px;
   padding:12px;
-  font-size:11px;
+  font-size:14px;
   min-width:0}
 .olt-pon-card p {
-  color:#7b8da0;
-  font-size:10px;
+  color:#43566b;
+  font-size:14px;
   margin:5px 0}
 .olt-pon-select {
   display:flex;
@@ -384,20 +384,20 @@
   width:100%;
   gap:4px}
 .olt-pon-select strong {
-  font-size:13px;
+  font-size:14px;
   color:#296ca7}
 .olt-pon-select span {
-  font-size:9px;
-  color:#8393a4}
+  font-size:12px;
+  color:#526579}
 .olt-pon-select b {
   width:100%;
   font-size:24px;
   font-weight:600;
   margin:3px 0}
 .olt-pon-select small {
-  font-size:10px;
+  font-size:14px;
   font-weight:400;
-  color:#73859a}
+  color:#43566b}
 .olt-bar {
   height:4px;
   background:#e9eff6;
@@ -412,14 +412,14 @@
 .olt-plain {
   display:block;
   text-align:left;
-  color:#51728e;
+  color:#285e8a;
   margin-top:6px;
-  font-size:10px;
+  font-size:14px;
   overflow-wrap:anywhere}
 .olt-pon-card details {
   margin-top:8px;
-  color:#74889c;
-  font-size:10px}
+  color:#526579;
+  font-size:14px}
 .olt-health-grid {
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
@@ -559,8 +559,8 @@
 .olt-table td::before {
   content:attr(data-label);
   display:block;
-  font-size:9px;
-  color:#8696a7;
+  font-size:12px;
+  color:#526579;
   margin-bottom:3px}
 .olt-table .olt-actions {
   grid-column:1/-1;
@@ -580,11 +580,11 @@
 .olt-health>strong {
   font-size:26px}
 .olt-pon-grid {
-  grid-template-columns:repeat(2,minmax(0,1fr))}
+  grid-template-columns:1fr}
 .olt-detail {
-  font-size:12px}
+  font-size:14px}
 .olt-reading {
-  font-size:10px}
+  font-size:14px}
 .olt-subtabs {
   gap:2px}
 .olt-subtabs button {
@@ -607,7 +607,7 @@
 .olt-table th {
   font-size:11px}
 .olt-table td>span:not(.badge) {
-  font-size:11px}
+  font-size:14px}
 .olt-stat>span {
   font-size:12px}
 .olt-stat small {
@@ -615,7 +615,8 @@
 .olt-section-heading p {
   font-size:12px}
 .olt-results,.olt-pagination {
-  font-size:11px}
+  font-size:12px;
+  color:#526579}
 .olt-subtabs button {
   font-size:12px}
 .olt-tabs {
@@ -624,3 +625,52 @@
   margin-bottom:10px}
 .olt-subtabs {
   margin-bottom:10px}
+
+.olt-row-links {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.olt-row-links>a,.olt-row-links>button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:36px;
+  padding:6px 8px;
+  border:1px solid #d5e2ee;
+  border-radius:6px;
+  color:#225f96;
+  font-size:14px;
+  line-height:1.4;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.olt-row-links>a:hover,.olt-row-links>button:hover {
+  background:#edf4fb;
+}
+.olt-catalog-issues>summary {
+  color:#80591c;
+  line-height:1.5;
+}
+.olt-catalog-issues .olt-plain {
+  padding:6px 0;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.olt-pon-card>button,.olt-pon-card summary {
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.olt-surface[aria-label="Alertas"] .text-xs,
+.olt-surface[aria-label="Alertas"] p,
+.olt-session article>span {
+  font-size:14px;
+  color:#43566b;
+}
+@media(max-width:640px) {
+  .olt-row-links>a,.olt-row-links>button {min-height:44px;}
+  .olt-table td[data-label="Accesos"] {grid-column:1/-1;}
+  .olt-stat:last-child strong {grid-row:1;}
+}
