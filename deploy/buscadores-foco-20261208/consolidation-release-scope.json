@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "sourceCommit": "7d02aec494fb944e14276424a26adfc65da746af",
+  "backendSources": [],
+  "frontendSources": [
+    "src/App.vue",
+    "src/components/inventario/InventorySearchResults.vue",
+    "src/views/clientes/ClientesView.vue",
+    "src/views/inventario/InventarioView.vue"
+  ],
+  "frontendAssets": [
+    "assets/ClientesView.js",
+    "assets/InventarioView.js",
+    "assets/InventorySearchResults.vue_vue_type_script_setup_true_lang.js",
+    "assets/index.css",
+    "assets/index.js"
+  ]
+}
