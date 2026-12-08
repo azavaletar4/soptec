@@ -168,15 +168,38 @@ NAP'". Corregido: la condición ahora exige `status !== 'none'` en vez de
   sencillo con reintento (nunca "0"/"sin NAP"), escritorio y móvil sin
   desborde horizontal.
 
-**No cubierto por un laboratorio de navegador dedicado (alcance de esta
-sesión):** la sección "Con zona, sin NAP" de `ZonasView.vue` se verificó
-con `npx vue-tsc`/`vite build` limpios y con las 9 pruebas unitarias de
-`napPendingAssignment.test.ts` (que cubren exactamente la matriz de
-datos pedida), pero no tiene su propio laboratorio CDP como
-`olt-detail-preview.mjs` — construir uno nuevo (stores/autenticación
-propios de `/zonas`) se consideró desproporcionado para esta tarea frente
-a la cobertura unitaria ya alcanzada. Si se quiere evidencia visual real
-de esa sección, es el siguiente paso natural.
+**Actualización (continuación de la sesión, mismo día): la sección "Con
+zona, sin NAP" de Zonas ya tiene su propia verificación funcional real en
+navegador**, cerrando el pendiente anotado abajo. Laboratorio mínimo nuevo
+(mismo patrón CDP que `olt-detail-preview.mjs`, puerto 5299 para correr en
+paralelo): `scripts/zonas-pendientes-preview.mjs`,
+`scripts/tests/zonas-pendientes-{entry,transport}.mjs`. Prueba
+`scripts/tests/zonas-pendientes-browser.mjs`: **17/17 PASS**, 2 capturas
+(`docs/evidencias/zonas-pendientes-20261208/`). Recorrido real verificado:
+- Servicio con zona y sin NAP aparece sin tener ONT (CTR-DEMO-0001).
+- Servicio con NAP ya asignada (CTR-DEMO-0002, puerto `fo_nap_puertos`
+  ocupado en el escenario) nunca aparece entre los pendientes.
+- Mismo titular con 2 servicios en zonas/NAP distintas (CTR-DEMO-0003/0004)
+  — ambos listados por separado, ninguno fusionado.
+- Filtro Vigentes/Retirados distingue correctamente activo/suspendido de
+  cancelado, sin ocultarlo del todo (solo lo separa).
+- Relación inconsistente (`clients` sin resolver) nunca aparece como fila
+  con titular inventado, pero se cuenta aparte explícitamente ("1
+  servicio(s)... relación inconsistente").
+- Enlaces "Ubicación del servicio" y del titular apuntan exactamente al
+  `clientId`/`contractId` reales de la fila (verificado por `href`, no solo
+  visualmente).
+- Error real de fuente NAP (`fo_nap_puertos` caído): mensaje explícito, sin
+  tabla vacía ni "0 pendientes" engañoso.
+- Escenario realmente vacío (sin contratos): mensaje distinto al de error
+  ("no hay servicios pendientes" vs. "no se pudo cargar").
+- 5 servicios del escenario se ven completos sin paginación que oculte
+  ninguno; escritorio y móvil sin desborde horizontal de página (la tabla
+  desborda dentro de su propio contenedor, mismo patrón ya usado por la
+  tabla de zonas existente debajo).
+
+**Ningún fallo encontrado en este recorrido — cero cambios de código desde
+la última build.** No se repitió el diseño ni se amplió el alcance.
 
 ## Typecheck y build
 
@@ -188,12 +211,24 @@ altura de fila).
 
 - Nuevos: `src/lib/napPendingAssignment.ts`,
   `src/lib/__tests__/napPendingAssignment.test.ts`,
-  `scripts/tests/olt-nap-filter-browser.mjs`.
+  `scripts/tests/olt-nap-filter-browser.mjs`,
+  `scripts/zonas-pendientes-preview.mjs`,
+  `scripts/tests/zonas-pendientes-entry.mjs`,
+  `scripts/tests/zonas-pendientes-transport.mjs`,
+  `scripts/tests/zonas-pendientes-browser.mjs`,
+  `deploy/olt-nap-filtro-20261208/consolidation-release-scope.json`
+  (alcance preparado, no ejecutado).
 - Modificados: `src/lib/napOccupancy.ts`, `src/lib/oltDetailPresentation.ts`,
   `src/views/olt/OltDetailView.vue`, `src/views/zonas/ZonasView.vue`,
   `src/lib/__tests__/napOccupancy.test.ts`,
   `src/lib/__tests__/oltDetailPresentation.test.ts`,
   `scripts/tests/olt-detail-transport.mjs`.
+
+**Solo los 5 archivos de `frontendSources` (`napOccupancy.ts`,
+`napPendingAssignment.ts`, `oltDetailPresentation.ts`, `OltDetailView.vue`,
+`ZonasView.vue`) son código de producto real** — el resto son scripts de
+laboratorio/pruebas y documentación, igual que en las releases anteriores
+de esta rama de trabajo.
 
 ## No hecho a propósito (fuera de alcance de esta tarea)
 
@@ -201,16 +236,42 @@ Sin asignación automática por nombre/dirección/puerto, sin asignación
 masiva, sin convertir NAP en campo obligatorio en ningún otro flujo — tal
 como lo pedía la tarea.
 
-## Alcance de despliegue
+## Alcance de despliegue (preparado, no verificado contra producción)
 
-Nada desplegado. Para desplegar en el futuro: frontend-only (ningún
-archivo de backend tocado) — declarar
-`src/lib/napOccupancy.ts`, `src/lib/oltDetailPresentation.ts`,
-`src/lib/napPendingAssignment.ts`, `src/views/olt/OltDetailView.vue`,
-`src/views/zonas/ZonasView.vue` (y sus chunks compilados/compartidos
-reales, a verificar contra la imagen en vivo en ese momento, mismo
-procedimiento que las releases anteriores de esta rama de trabajo) en
-`frontendSources`/`frontendAssets` de un
-`deploy/olt-nap-filtro-<fecha>/consolidation-release-scope.json` nuevo,
-con `backendSources:[]`. Requiere autorización expresa del propietario en
-el mismo turno, igual que toda esta familia de cambios.
+Nada desplegado todavía. Candidato preparado para aprobación: commit
+**`f31f28235d2f7b5bf911db4c67568a2bcc1067a4`**, frontend-only (`git diff
+--stat 1a9eb80..HEAD -- src server` confirma cero archivos de
+`server/` tocados). Alcance declarado en
+`deploy/olt-nap-filtro-20261208/consolidation-release-scope.json`:
+`backendSources: []`, `frontendSources` con los 5 archivos de producto real
+listados arriba.
+
+`frontendAssets` queda **a propósito sin completar** (marcado
+`_PENDIENTE_` en el JSON) — no se adivina aquí. Motivo concreto: `napOccupancy.ts`
+es un chunk **compartido** por 8 vistas/componentes además de
+`OltDetailView.vue`/`ZonasView.vue` (`ClientServiceDetailView.vue`,
+`ClientDetailView.vue`, `CampoTrabajoDetailView.vue`,
+`InstalacionDetailView.vue`, `ClientesMapView.vue`, `AuthorizeOnuModal.vue`)
+— modificar su contenido puede renombrar por cascada de hash el chunk
+compilado de cualquiera de esos consumidores aunque su código fuente no
+cambie en absoluto (mismo fenómeno ya documentado para `fabc136`/
+`__vite__mapDeps` en `CLAUDE.md`). Adivinar esos nombres desde un build
+local de este worktree sería repetir el error ya corregido en la
+"graduación del graph-transition-digest" (comparar contra el manifiesto
+crudo en vez del normalizado, o contra un commit base distinto al
+realmente desplegado) — el procedimiento correcto, ya establecido, es
+dejar que `build` del script real los reporte vía
+`HISTORICAL_ASSETS_CHANGED`/`FRONTEND_SOURCE_SCOPE_MISMATCH` contra la
+imagen EN VIVO en ese momento, y completarlos recién ahí.
+
+**Rollback:** el mismo mecanismo ya usado en toda esta familia de cambios
+— `prepare` del script respalda ambas imágenes (`backend`/`frontend`)
+antes de tocar nada; si `verify` falla o se detecta una regresión, se
+restauran esas imágenes respaldadas (nunca "revertir el archivo local").
+Como es frontend-only, el backend ni siquiera se reinicia.
+
+**Pendiente antes de poder desplegar:** autorización expresa del
+propietario en el mismo turno (igual que toda esta familia de cambios) +
+ejecutar `prepare`→`build` reales contra la VM para completar
+`frontendAssets` con los nombres verdaderos y confirmar que ningún otro
+archivo fuera de alcance cambió.

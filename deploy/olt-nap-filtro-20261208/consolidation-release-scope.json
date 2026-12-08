@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "sourceCommit": "f31f28235d2f7b5bf911db4c67568a2bcc1067a4",
+  "backendSources": [],
+  "frontendSources": [
+    "src/lib/napOccupancy.ts",
+    "src/lib/napPendingAssignment.ts",
+    "src/lib/oltDetailPresentation.ts",
+    "src/views/olt/OltDetailView.vue",
+    "src/views/zonas/ZonasView.vue"
+  ],
+  "frontendAssets": [
+    "_PENDIENTE_: completar en `build` real contra la imagen productiva vigente en el momento del despliegue — ver docs/OLT-NAP-FILTRO-20261208.md, seccion 'Alcance de despliegue (preparado, no verificado contra producción)'. napOccupancy.ts es un chunk COMPARTIDO (ClientServiceDetailView, ClientDetailView, CampoTrabajoDetailView, InstalacionDetailView, ClientesMapView, AuthorizeOnuModal, OltDetailView, ZonasView) — cambiar su contenido puede renombrar por cascada de hash el chunk de CUALQUIERA de esos consumidores aunque su propio código no cambie (mismo fenómeno ya documentado para fabc136/__vite__mapDeps); `build` listará los nombres reales exigidos vía HISTORICAL_ASSETS_CHANGED, no adivinar aquí."
+  ]
+}
