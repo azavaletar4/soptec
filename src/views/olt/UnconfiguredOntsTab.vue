@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatPeruDateTime } from '@/lib/oltAlertPresentation';
 import type { UnconfiguredOnt } from '@/stores/olt';
 import { useAuthStore } from '@/stores/auth';
 
@@ -46,7 +47,7 @@ function vendorFromSerial(serial: string) {
 <template>
   <div class="rounded-xl border border-slate-200 bg-slate-100 p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-semibold">ONUs sin configurar / por autorizar ({{ onts.length }})</h2>
+      <h2 class="text-sm font-semibold">Nuevas por autorizar ({{ error ? '—' : loading ? '…' : onts.length }})</h2>
       <div class="flex items-center gap-2">
         <button class="text-xs text-sky-700 hover:underline" :disabled="loading" @click="emit('refresh')">
           {{ loading ? 'Consultando...' : 'Actualizar' }}
@@ -63,7 +64,7 @@ function vendorFromSerial(serial: string) {
     </div>
     <p class="text-xs text-slate-500 mb-3">
       {{ live ? 'Escaneo en vivo' : 'Desde la última sincronización' }}
-      <template v-if="checkedAt">— {{ new Date(checkedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }}</template>
+      <template v-if="checkedAt">— {{ formatPeruDateTime(checkedAt) }} (Perú)</template>
     </p>
     <p v-if="error" class="text-xs text-red-600 mb-3">{{ error }}</p>
     <p v-else-if="!loading && !onts.length" class="text-sm text-slate-500">

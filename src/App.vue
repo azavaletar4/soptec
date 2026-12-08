@@ -13,6 +13,6 @@ useTechTelemetry();
 
 <template>
   <router-view v-slot="{ Component }">
-    <component :is="Component" :key="route.fullPath" />
+    <component :is="Component" :key="route.name === 'olt-detalle' ? route.path : route.fullPath" />
   </router-view>
 </template>

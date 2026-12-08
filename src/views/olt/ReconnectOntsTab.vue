@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatPeruDateTime } from '@/lib/oltAlertPresentation';
 import type { UnconfiguredOnt } from '@/stores/olt';
 import { useAuthStore } from '@/stores/auth';
 
@@ -32,7 +33,7 @@ const DEBT_HOLD_LABEL: Record<string, string> = {
 <template>
   <div class="rounded-xl border border-slate-200 bg-slate-100 p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-semibold">Desconfiguradas / Por reconectar ({{ onts.length }})</h2>
+      <h2 class="text-sm font-semibold">Desconfiguradas / Por reconectar ({{ error ? '—' : loading ? '…' : onts.length }})</h2>
       <div class="flex items-center gap-2">
         <button class="text-xs text-sky-700 hover:underline" :disabled="loading" @click="emit('refresh')">
           {{ loading ? 'Consultando...' : 'Actualizar' }}
@@ -51,7 +52,7 @@ const DEBT_HOLD_LABEL: Record<string, string> = {
       ONUs detectadas por la OLT sin configurar, pero cuyo serial ya pertenece a un cliente conocido en SmartRayco
       (ej. se desconfiguraron en la OLT por corte de deuda, cambio de equipo, o se perdio el registro).
       {{ live ? 'Escaneo en vivo' : 'Desde la última sincronización' }}
-      <template v-if="checkedAt">— {{ new Date(checkedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }}</template>
+      <template v-if="checkedAt">— {{ formatPeruDateTime(checkedAt) }} (Perú)</template>
     </p>
     <p v-if="error" class="text-xs text-red-600 mb-3">{{ error }}</p>
     <p v-else-if="!loading && !onts.length" class="text-sm text-slate-500">

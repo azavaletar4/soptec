@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { formatPeruDateTime } from '@/lib/oltAlertPresentation';
 import { apiFetch } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import type { OltOnt } from '@/stores/olt';
@@ -32,7 +33,7 @@ watch(() => props.deviceId, load, { immediate: true });
         <tbody><tr v-for="row in rows" :key="row.id">
           <td class="py-3 font-mono">{{ row.serial }}</td><td>{{ row.description || '—' }}</td>
           <td>{{ row.frame }}/{{ row.slot }}/{{ row.port }}:{{ row.ont_id }}</td>
-          <td>{{ row.retired_at ? new Date(row.retired_at).toLocaleString('es-PE') : '—' }}</td>
+          <td>{{ row.retired_at ? formatPeruDateTime(row.retired_at) + ' (Perú)' : '—' }}</td>
         </tr></tbody>
       </table>
     </div>

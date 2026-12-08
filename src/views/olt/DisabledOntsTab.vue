@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
+import { formatPeruDateTime } from '@/lib/oltAlertPresentation';
 import type { DisabledOnt } from '@/stores/olt';
 
 defineProps<{
@@ -31,13 +32,13 @@ function goToClient(ont: DisabledOnt) {
 <template>
   <div class="rounded-xl border border-slate-200 bg-slate-100 p-4 mb-6">
     <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-semibold">ONUs deshabilitadas / cortadas ({{ items.length }})</h2>
+      <h2 class="text-sm font-semibold">ONUs deshabilitadas / cortadas ({{ error ? '—' : loading ? '…' : items.length }})</h2>
       <button class="text-xs text-sky-700 hover:underline" :disabled="loading" @click="emit('refresh')">
         {{ loading ? 'Consultando...' : 'Actualizar' }}
       </button>
     </div>
     <p class="text-xs text-slate-500 mb-3">
-      <template v-if="checkedAt">Desde la última sincronización — {{ new Date(checkedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }}</template>
+      <template v-if="checkedAt">Desde la última sincronización — {{ formatPeruDateTime(checkedAt) }} (Perú)</template>
     </p>
     <p v-if="error" class="text-xs text-red-600 mb-3">{{ error }}</p>
     <p v-else-if="!loading && !items.length" class="text-sm text-slate-500">
