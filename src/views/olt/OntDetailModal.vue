@@ -339,8 +339,8 @@ async function toggleConfig() {
               <div><dt>Registrado · Lima</dt><dd>{{ formatDate(ont.created_at) }}</dd></div>
             </dl>
             <div v-if="linkedClient && canViewClient" class="onu-client-links">
-              <RouterLink :to="{ name: 'cliente-detalle', params: { id: linkedClient.id } }" @click="emit('close')">Ver ficha del cliente <span aria-hidden="true">↗</span></RouterLink>
-              <RouterLink v-if="linkedContract" :to="{ name: 'cliente-servicio-detalle', params: { id: linkedClient.id, contractId: linkedContract.id } }" @click="emit('close')">Ver contrato <span aria-hidden="true">↗</span></RouterLink>
+              <RouterLink :to="{ name: 'cliente-detalle', params: { id: linkedClient.id } }">Ver ficha del cliente <span aria-hidden="true">↗</span></RouterLink>
+              <RouterLink v-if="linkedContract" :to="{ name: 'cliente-servicio-detalle', params: { id: linkedClient.id, contractId: linkedContract.id } }">Ver contrato <span aria-hidden="true">↗</span></RouterLink>
             </div>
             <details class="onu-technical">
               <summary>Datos técnicos adicionales</summary>
