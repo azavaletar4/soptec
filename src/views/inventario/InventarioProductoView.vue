@@ -856,10 +856,10 @@ async function handleDeleteProduct() {
               Vinculado a la rutina
               <RouterLink
                 class="font-medium text-sky-700 hover:underline"
-                :to="{ name: 'rutinas', query: { q: actionsMenuUnit.routines?.routine_number || '' } }"
+                :to="{ name: 'rutina-detalle', params: { id: actionsMenuUnit.routine_id } }"
                 @click="closeActionsMenu"
               >{{ actionsMenuUnit.routines?.routine_number || 'ver rutina' }}</RouterLink>.
-              <template v-if="actionsMenuUnit.status === 'en_recupero'">Para completar la devolución, confirma la recepción física desde esa rutina (sección Inventario de la rutina).</template>
+              <template v-if="actionsMenuUnit.status === 'en_recupero'">Para completar la devolución, confirma la recepción física desde la sección "Materiales y equipos de la rutina" de esa página.</template>
               <template v-else>Mientras esté vinculado, su estado se cambia solo desde esa rutina — no desde aquí.</template>
             </div>
             <button

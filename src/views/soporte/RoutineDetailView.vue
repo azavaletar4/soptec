@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import CrewAssignEditor from '@/components/soporte/CrewAssignEditor.vue';
+import RoutineInventory from '@/components/inventario/RoutineInventory.vue';
 import PhotoLightbox, { type LightboxPhoto } from '@/components/PhotoLightbox.vue';
 import { useRoutinesStore } from '@/stores/routines';
 import { useCatalogsStore } from '@/stores/catalogs';
@@ -22,9 +23,25 @@ import type { Routine, RoutineStatus, RoutineTipo } from '@/types/domain';
 // y cuando) — esos datos SI se guardaban bien (work_order_closures/
 // work_order_photos, igual que Tickets/Instalaciones, Fase 32/94) pero no
 // habia ningun lugar en el Panel Web que los mostrara juntos para una
-// rutina. Esta vista es de SOLO LECTURA a proposito: cambiar estado/
-// prioridad/cuadrilla sigue siendo desde el modal de RutinasView.vue, igual
-// que antes — no se duplica esa gestion aqui.
+// rutina. Esta vista es de SOLO LECTURA para los campos propios de la
+// rutina (estado/prioridad/cuadrilla/puntaje): eso sigue siendo desde el
+// modal de RutinasView.vue, igual que antes — no se duplica esa gestion aqui.
+//
+// 09/12/2026: excepcion real encontrada (caso real: MESH WIFI 6 de Carlos
+// Castillo Rebaza, rutina RUT-2026-00306). Una vez que un ADMIN confirma el
+// puntaje de la rutina (work_order_point_confirmations, Fase 24/25),
+// work_order_is_final() la marca "final" y RutinasView.vue (openEdit)
+// redirige aqui mismo en vez de abrir el modal -- para una rutina ya
+// puntuada, esta era la UNICA pantalla alcanzable, y no tenia el control de
+// "Confirmar recepcion fisica" (Fase 162). El backend nunca restringio esa
+// operacion por estado de la rutina (probado: funciona igual en
+// in_progress/completed/cancelled) -- el vacio era solo que el frontend
+// nunca la ofrecia aqui. Se reutiliza RoutineInventory.vue tal cual (mismo
+// componente de RutinasView.vue, sin canWrite): sus propias reglas internas
+// ya restringen todo lo demas (consumo/instalacion/retiro) a tecnico+
+// en_progreso, asi que en esta pantalla de solo lectura el unico control que
+// puede aparecer es "Confirmar recepcion fisica", para ADMIN/SUPERADMIN/
+// SOPORTE, sobre un equipo en_recupero -- exactamente lo que faltaba.
 
 const route = useRoute();
 const router = useRouter();
@@ -214,8 +231,10 @@ onMounted(async () => {
 
           <p class="text-xs text-slate-400">
             Para cambiar estado, prioridad, puntaje o reasignar técnico, usa "Editar" desde la lista de
-            <router-link to="/soporte/rutinas" class="text-sky-700 hover:underline">Rutinas</router-link>.
+            <router-link to="/soporte/rutinas" class="text-sky-700 hover:underline">Rutinas</router-link>
+            — si el puntaje ya quedó confirmado, esa pantalla te redirige de vuelta aquí, porque ya no admite más cambios.
           </p>
+          <RoutineInventory :routine="routine" />
         </div>
 
         <!-- Columna derecha: lo que registro el tecnico al cerrarla en campo -->
@@ -248,7 +267,7 @@ onMounted(async () => {
 
                 <div class="pt-3 border-t border-slate-100">
                   <div class="text-slate-400 text-xs mb-1">Materiales / repuestos</div>
-                  <p class="text-slate-400 text-xs">Las rutinas todavía no registran materiales (alcance actual, Fase 101).</p>
+                  <p class="text-slate-400 text-xs">El cierre de campo en sí no registra materiales consumidos (alcance actual, Fase 101). Los equipos con serie/MAC vinculados a esta rutina aparecen más abajo, en "Materiales y equipos de la rutina".</p>
                 </div>
               </template>
             </template>
