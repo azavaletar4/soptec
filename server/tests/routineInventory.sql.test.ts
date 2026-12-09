@@ -185,6 +185,27 @@ test('Fase 162: real migration, isolated inventory and legacy restrictions', {ti
    as(`insert into inventory_unit_events(unit_id,to_status,client_id,contract_id,installation_id) values('${unit}','assigned','${client}','${contract}','${install}');`);
    assert.equal(sql(`select status from inventory_units where id='${unit}';`),'assigned');
   });
+  await t.test('receive rejects an invalid transition: a unit that was never withdrawn (not en_recupero) cannot be received',()=>{
+   reset();assert.throws(()=>call('receive',{unit_id:old,condition:'in_stock'},admin));
+   assert.equal(sql(`select status from inventory_units where id='${old}';`),'assigned');
+   assert.equal(sql('select count(*) from inventory_unit_events;'),'0');
+  });
+  await t.test('receive rejects an unknown condition value, same unit stays en_recupero',()=>{
+   reset();call('withdraw',{unit_id:old,contract_id:contract,reason:'Retiro'});
+   assert.throws(()=>call('receive',{unit_id:old,condition:'lost'},admin));
+   assert.throws(()=>call('receive',{unit_id:old},admin));
+   assert.equal(sql(`select status from inventory_units where id='${old}';`),'en_recupero');
+  });
+  await t.test('receive is idempotent by operation_id: retrying the exact same receipt never duplicates the event nor re-applies the transition',()=>{
+   reset();call('withdraw',{unit_id:old,contract_id:contract,reason:'Retiro'});
+   const id=randomUUID(),p={unit_id:old,condition:'in_stock'};
+   const first=call('receive',p,admin,id);
+   assert.deepEqual(call('receive',p,admin,id),first);
+   assert.equal(sql(`select count(*) from inventory_unit_events where unit_id='${old}' and to_status='in_stock';`),'1');
+   assert.equal(sql(`select status||'|'||(routine_id is null)::text||'|'||(client_id is null)::text from inventory_units where id='${old}';`),'in_stock|true|true');
+   // A genuinely new attempt (different operation_id) on the now-in_stock unit must fail again as an invalid transition, never silently re-receive it.
+   assert.throws(()=>call('receive',p,admin));
+  });
   await t.test('migration refuses legacy function drift before changing schema',()=>{
    const guard=migration.match(/do \$\$[\s\S]*?end \$\$;/)![0];
    try {

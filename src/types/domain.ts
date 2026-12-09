@@ -486,6 +486,8 @@ export interface InventoryUnit {
   pending_pickup_by: string | null;
   /** Fase 164: tecnico que tiene el equipo en su custodia — solo distinto de null mientras status es 'with_technician'/'pending_return'. */
   custody_technician_id: string | null;
+  /** Fase 162: distinto de null mientras el equipo esta bajo el control exclusivo de una rutina (instalado/retirado por esa rutina) — mientras lo esta, el Kardex general (Marcar Disponible/Recupero/Averiado/Dar de baja/Reparado) lo rechaza; la unica via valida es la operacion de inventario de la propia rutina (instalar/retirar/aprobar/rechazar/desvincular/recibir). */
+  routine_id: string | null;
   notes: string | null;
   created_by: string | null;
   created_at: string;
@@ -497,6 +499,8 @@ export interface InventoryUnit {
   clients?: Pick<Client, 'id' | 'first_name' | 'last_name' | 'document_number'> | null;
   pending_pickup_profile?: Pick<StaffProfile, 'id' | 'full_name' | 'email'> | null;
   custody_profile?: Pick<StaffProfile, 'id' | 'full_name' | 'email'> | null;
+  /** Fase 162: rutina duena del equipo mientras routine_id no sea null — solo lo necesario para enlazar a ella, nunca para decidir logica de negocio en el cliente. */
+  routines?: Pick<Routine, 'id' | 'routine_number' | 'status'> | null;
 }
 
 /** Fase 164: saldo de un consumible en custodia de un tecnico (no es stock central — ver technician_material_custody_events). */

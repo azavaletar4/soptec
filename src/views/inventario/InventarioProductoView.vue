@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { formatPeruDateTime } from '@/lib/oltAlertPresentation';
-import { matchesEquipmentFilter, UNIT_LOCATION_LABELS } from '@/lib/inventoryPresentation';
+import { friendlyInventoryErrorMessage, matchesEquipmentFilter, UNIT_LOCATION_LABELS } from '@/lib/inventoryPresentation';
 import { useRoute, useRouter } from 'vue-router';
 import AppLayout from '@/components/layout/AppLayout.vue';
 import MoveAlbumMenu from '@/components/inventario/MoveAlbumMenu.vue';
@@ -351,7 +351,7 @@ async function handleReturn() {
     showReturnModal.value = false;
     await loadUnits();
   } catch (e) {
-    returnError.value = getErrorMessage(e, 'Error al registrar el movimiento');
+    returnError.value = friendlyInventoryErrorMessage(e, getErrorMessage(e, 'Error al registrar el movimiento'));
   } finally {
     returnSaving.value = false;
   }
@@ -379,7 +379,7 @@ async function handleRecoveryConfirm(payload: { technicianId: string; reason: st
     showRecoveryModal.value = false;
     await loadUnits();
   } catch (e) {
-    recoveryError.value = getErrorMessage(e, 'Error al marcar el equipo para recupero');
+    recoveryError.value = friendlyInventoryErrorMessage(e, getErrorMessage(e, 'Error al marcar el equipo para recupero'));
   }
 }
 
@@ -389,7 +389,7 @@ async function handleMarkRepaired(unit: InventoryUnit) {
     await inventoryUnitsStore.markRepaired(unit.id);
     await loadUnits();
   } catch (e) {
-    unitsError.value = getErrorMessage(e, 'Error al marcar el equipo como reparado');
+    unitsError.value = friendlyInventoryErrorMessage(e, getErrorMessage(e, 'Error al marcar el equipo como reparado'));
   }
 }
 
@@ -399,7 +399,7 @@ async function handleRetire(unit: InventoryUnit) {
     await inventoryUnitsStore.retireUnit(unit.id);
     await loadUnits();
   } catch (e) {
-    unitsError.value = getErrorMessage(e, 'Error al dar de baja el equipo');
+    unitsError.value = friendlyInventoryErrorMessage(e, getErrorMessage(e, 'Error al dar de baja el equipo'));
   }
 }
 
@@ -420,7 +420,7 @@ async function handleForceAvailable(unit: InventoryUnit) {
     await inventoryUnitsStore.markRepaired(unit.id, 'Corrección manual de SUPERADMIN: marcado disponible');
     await loadUnits();
   } catch (e) {
-    unitsError.value = getErrorMessage(e, 'Error al marcar el equipo disponible');
+    unitsError.value = friendlyInventoryErrorMessage(e, getErrorMessage(e, 'Error al marcar el equipo disponible'));
   }
 }
 
@@ -852,36 +852,46 @@ async function handleDeleteProduct() {
             >
               Asignar
             </button>
+            <div v-if="actionsMenuUnit.routine_id" class="px-3 py-2 text-xs text-slate-600 border-t border-slate-100">
+              Vinculado a la rutina
+              <RouterLink
+                class="font-medium text-sky-700 hover:underline"
+                :to="{ name: 'rutinas', query: { q: actionsMenuUnit.routines?.routine_number || '' } }"
+                @click="closeActionsMenu"
+              >{{ actionsMenuUnit.routines?.routine_number || 'ver rutina' }}</RouterLink>.
+              <template v-if="actionsMenuUnit.status === 'en_recupero'">Para completar la devolución, confirma la recepción física desde esa rutina (sección Inventario de la rutina).</template>
+              <template v-else>Mientras esté vinculado, su estado se cambia solo desde esa rutina — no desde aquí.</template>
+            </div>
             <button
-              v-if="actionsMenuUnit.status === 'assigned'"
+              v-if="actionsMenuUnit.status === 'assigned' && !actionsMenuUnit.routine_id"
               class="text-left text-sm px-3 py-2 text-rose-700 hover:bg-slate-100"
               @click="runUnitAction(openRecovery, actionsMenuUnit)"
             >
               🔁 Marcar para Recupero
             </button>
             <button
-              v-if="actionsMenuUnit.status === 'assigned'"
+              v-if="actionsMenuUnit.status === 'assigned' && !actionsMenuUnit.routine_id"
               class="text-left text-sm px-3 py-2 text-amber-700 hover:bg-slate-100"
               @click="runUnitAction(openReturn, actionsMenuUnit)"
             >
               ⚠ Averiado / Mantenimiento
             </button>
             <button
-              v-if="actionsMenuUnit.status === 'in_repair'"
+              v-if="actionsMenuUnit.status === 'in_repair' && !actionsMenuUnit.routine_id"
               class="text-left text-sm px-3 py-2 text-green-600 hover:bg-slate-100"
               @click="runUnitAction(handleMarkRepaired, actionsMenuUnit)"
             >
               Marcar reparado
             </button>
             <button
-              v-if="actionsMenuUnit.status === 'damaged' || actionsMenuUnit.status === 'in_repair' || actionsMenuUnit.status === 'en_recupero'"
+              v-if="(actionsMenuUnit.status === 'damaged' || actionsMenuUnit.status === 'in_repair' || actionsMenuUnit.status === 'en_recupero') && !actionsMenuUnit.routine_id"
               class="text-left text-sm px-3 py-2 text-red-600 hover:bg-slate-100"
               @click="runUnitAction(handleRetire, actionsMenuUnit)"
             >
               Dar de baja
             </button>
             <button
-              v-if="canDelete && actionsMenuUnit.status !== 'in_stock' && actionsMenuUnit.status !== 'retired'"
+              v-if="canDelete && actionsMenuUnit.status !== 'in_stock' && actionsMenuUnit.status !== 'retired' && !actionsMenuUnit.routine_id"
               class="text-left text-sm px-3 py-2 text-emerald-700 hover:bg-slate-100"
               title="Corrección manual: forzar a disponible"
               @click="runUnitAction(handleForceAvailable, actionsMenuUnit)"
